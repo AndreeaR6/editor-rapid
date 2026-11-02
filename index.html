@@ -22,13 +22,28 @@ textarea{display:block;width:340px;height:90px;min-width:150px;max-width:calc(10
 textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
 .foot{justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .msg{color:var(--accent)}
+[hidden]{display:none!important}
+#tabs{display:inline-flex;gap:2px;padding:2px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#tabs button{border:0;background:transparent;color:var(--muted);height:26px;padding:0 12px}
+#tabs button.on{background:var(--accent);color:#fff}
+.btn{display:inline-flex;align-items:center;font-size:11px;font-weight:500;height:26px;padding:0 7px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none}
+.btn:hover{background:var(--bg)}
+.pane{max-width:1100px}
+.pane iframe{display:block;width:100%;height:calc(100vh - 130px);min-height:420px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.pane input{font:inherit;font-size:12px;height:26px;width:min(360px,100%);padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.pane input:focus{outline:2px solid var(--focus);outline-offset:1px}
+.hint{margin:6px 0 0;font-size:11px;color:var(--muted)}
+.err{color:#a33}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f6f5f2">
 <link rel="icon" href="icon-192.png">
 </head>
 <body>
+<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav>
 <div id="list"></div>
+<section id="cal" class="pane" hidden></section>
+<section id="cly" class="pane" hidden></section>
 <script src="app.js"></script>
 </body>
 </html>
