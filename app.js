@@ -42,6 +42,44 @@ if('launchQueue' in window){
    if(!t){t=makeCard().querySelector('textarea')}
    t.value=txt;t.dispatchEvent(new Event('input'));
   }
+  showTab('text');
  });
 }
+// Fila Calendar / Calendly: adresa si linkul public se pastreaza doar in browserul ei (localStorage), nu in cod
+const tabs=document.getElementById('tabs');
+const panes={text:list,cal:document.getElementById('cal'),cly:document.getElementById('cly')};
+const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+function calUrl(v){v=v.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return '';return 'https://calendar.google.com/calendar/embed?src='+encodeURIComponent(v)+'&mode=MONTH&ctz=Europe%2FBucharest&wkst=2&showTitle=0&showPrint=0&showTabs=0&showCalendars=0'}
+function clyUrl(v){try{const x=new URL(v.trim());if(x.protocol!=='https:'||(x.hostname!=='calendly.com'&&!x.hostname.endsWith('.calendly.com'))||/^\/app(\/|$)/.test(x.pathname)||x.pathname==='/')return '';x.searchParams.set('embed_domain',location.hostname);x.searchParams.set('embed_type','Inline');return x.href}catch(e){return ''}}
+function setupPane(pane,c){
+ const draw=()=>{
+  const saved=store.get(c.key),url=saved&&c.url(saved);
+  pane.textContent='';
+  const bar=document.createElement('div');bar.className='row bar';
+  const a=document.createElement('a');a.className='btn';a.href=c.open;a.target='_blank';a.rel='noopener';a.textContent=c.openLabel;bar.append(a);
+  if(url){const b=document.createElement('button');b.textContent='Schimba';b.onclick=()=>{store.set(c.key,'');draw()};bar.append(b)}
+  pane.append(bar);
+  if(url){
+   const f=document.createElement('iframe');f.src=url;f.title=c.title;pane.append(f);
+   const h=document.createElement('p');h.className='hint';h.textContent=c.hint;pane.append(h);
+  }else{
+   const r=document.createElement('div');r.className='row';
+   const i=document.createElement('input');i.placeholder=c.ph;i.setAttribute('aria-label',c.ph);
+   const s=document.createElement('button');s.textContent='Salveaza';
+   const m=document.createElement('p');m.className='hint';m.textContent=c.ask;
+   const go=()=>{if(!c.url(i.value)){m.textContent=c.bad;m.className='hint err';return}store.set(c.key,i.value.trim());draw()};
+   s.onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};
+   r.append(i,s);pane.append(r,m);
+  }
+ };
+ pane._draw=draw;
+}
+setupPane(panes.cal,{key:'er_cal',url:calUrl,open:'https://calendar.google.com/calendar/u/0/r/month',openLabel:'Deschide calendarul',title:'Google Calendar',ph:'adresa Gmail a calendarului',ask:'Se salveaza doar in acest browser.',bad:'Adresa nu pare valida.',hint:'Daca ramane gol, e nevoie de login Google in acelasi browser; foloseste "Deschide calendarul".'});
+setupPane(panes.cly,{key:'er_cly',url:clyUrl,open:'https://calendly.com/app/scheduling/meeting_types/user/me',openLabel:'Deschide panoul Calendly',title:'Calendly',ph:'link public calendly.com/...',ask:'Panoul din cont nu se poate incorpora; lipeste linkul public de programare. Se salveaza doar in acest browser.',bad:'Linkul trebuie sa fie public, https://calendly.com/nume/..., nu din /app.',hint:'Panoul de administrare se deschide din butonul de mai sus.'});
+function showTab(t){
+ for(const k in panes)panes[k].hidden=k!==t;
+ for(const b of tabs.children){const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)}
+ const p=panes[t];if(p._draw&&!p.dataset.d){p.dataset.d='1';p._draw()}
+}
+tabs.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t)showTab(t)});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
