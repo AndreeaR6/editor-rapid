@@ -103,7 +103,22 @@ setupPane(panes.cly,{key:'er_cly',url:clyUrl,open:'https://calendly.com/app/sche
 function showTab(t){
  for(const k in panes)panes[k].hidden=k!==t;
  for(const b of tabs.children){const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)}
+ document.getElementById('dl').hidden=t!=='text';
  const p=panes[t];if(p._draw&&!p.dataset.d){p.dataset.d='1';p._draw()}
 }
 tabs.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t)showTab(t)});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
+// Descarca: toate editoarele cu text, intr-un fisier .txt (copie pentru Drive / repo privat)
+document.getElementById('dl').addEventListener('click',()=>{
+ const parts=[...list.querySelectorAll('textarea')].map(x=>x.value).filter(v=>v.trim());
+ const btn=document.getElementById('dl');
+ if(!parts.length){btn.textContent='Nimic de descarcat';setTimeout(()=>{btn.textContent='Descarca'},1800);return}
+ const txt=parts.join('\n\n----------\n\n')+'\n';
+ const d=new Date(),p=n=>String(n).padStart(2,'0');
+ const name='editor-rapid-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+'-'+p(d.getMinutes())+'.txt';
+ const url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ btn.textContent='Descarcat';setTimeout(()=>{btn.textContent='Descarca'},1800);
+});
