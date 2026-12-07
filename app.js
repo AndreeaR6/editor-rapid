@@ -8,6 +8,7 @@ function saveNow(){
   const data=[...list.querySelectorAll('textarea')].map(x=>({v:x.value,w:x.style.width||'',h:x.style.height||''}));
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
  }catch(e){}
+ driveWrite();
 }
 function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,300)}
 function loadSaved(){
@@ -103,7 +104,7 @@ setupPane(panes.cly,{key:'er_cly',url:clyUrl,open:'https://calendly.com/app/sche
 function showTab(t){
  for(const k in panes)panes[k].hidden=k!==t;
  for(const b of tabs.children){const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)}
- document.getElementById('dl').hidden=t!=='text';
+ document.getElementById('tools').hidden=t!=='text';
  const p=panes[t];if(p._draw&&!p.dataset.d){p.dataset.d='1';p._draw()}
 }
 tabs.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t)showTab(t)});
@@ -122,3 +123,52 @@ document.getElementById('dl').addEventListener('click',()=>{
  setTimeout(()=>URL.revokeObjectURL(url),1000);
  btn.textContent='Descarcat';setTimeout(()=>{btn.textContent='Descarca'},1800);
 });
+
+// Folder Drive: un folder sincronizat cu Google Drive (alegi o data); textele se scriu singure intr-un .txt acolo
+var dirH=null,dwQ=Promise.resolve(),dwLast='';
+const DRV_FILE='editor-rapid-texte.txt',drvBtn=document.getElementById('drv'),drvSt=document.getElementById('drvst');
+function idb(mode,fn){return new Promise((res,rej)=>{try{
+ const r=indexedDB.open('er_db',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('h');
+ r.onerror=()=>rej(r.error);
+ r.onsuccess=()=>{const db=r.result,tx=db.transaction('h',mode),q=fn(tx.objectStore('h'));
+  tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}};
+}catch(e){rej(e)}})}
+function drvMsg(m,bad){drvSt.textContent=m;drvSt.className='stat'+(bad?' bad':'')}
+function drvText(){const p=[...list.querySelectorAll('textarea')].map(x=>x.value).filter(v=>v.trim());return p.length?p.join('\n--\n')+'\n':''}
+function driveWrite(){
+ if(!dirH)return;
+ const txt=drvText();
+ if(!txt||txt===dwLast)return; // editoare goale: nu suprascriu fisierul cu gol
+ dwQ=dwQ.then(async()=>{
+  try{
+   const f=await dirH.getFileHandle(DRV_FILE,{create:true}),w=await f.createWritable();
+   await w.write(txt);await w.close();dwLast=txt;
+   const d=new Date();drvMsg('Scris in '+dirH.name+' la '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
+  }catch(e){drvBtn.textContent='Reconecteaza Drive';drvMsg('Nu s-a putut scrie in folder',true)}
+ });
+}
+async function drvInit(){
+ if(!window.showDirectoryPicker){document.getElementById('tools').querySelector('#drv').hidden=true;return}
+ try{
+  const h=await idb('readonly',s=>s.get('dir'));
+  if(!h)return;
+  dirH=h;
+  if(await h.queryPermission({mode:'readwrite'})==='granted'){drvBtn.textContent='Schimba folder';drvMsg('Folder: '+h.name);driveWrite()}
+  else{drvBtn.textContent='Reconecteaza Drive';drvMsg('Folder: '+h.name+' - apasa Reconecteaza')}
+ }catch(e){}
+}
+drvBtn.addEventListener('click',async()=>{
+ try{
+  if(dirH&&drvBtn.textContent==='Reconecteaza Drive'){
+   if(await dirH.requestPermission({mode:'readwrite'})==='granted'){drvBtn.textContent='Schimba folder';dwLast='';drvMsg('Folder: '+dirH.name);driveWrite();return}
+  }
+  const h=await window.showDirectoryPicker({mode:'readwrite',id:'er-drive'});
+  dirH=h;dwLast='';
+  try{await idb('readwrite',s=>s.put(h,'dir'))}catch(e){}
+  drvBtn.textContent='Schimba folder';drvMsg('Folder: '+h.name);
+  if(!drvText())drvMsg('Folder: '+h.name+' - se scrie cand ai text');
+  driveWrite();
+ }catch(e){if(e&&e.name!=='AbortError')drvMsg('Nu s-a putut alege folderul',true)}
+});
+drvInit();
