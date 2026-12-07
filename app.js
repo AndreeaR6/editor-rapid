@@ -136,16 +136,19 @@ function idb(mode,fn){return new Promise((res,rej)=>{try{
 }catch(e){rej(e)}})}
 function drvMsg(m,bad){drvSt.textContent=m;drvSt.className='stat'+(bad?' bad':'')}
 function drvText(){const p=[...list.querySelectorAll('textarea')].map(x=>x.value).filter(v=>v.trim());return p.length?p.join('\n--\n')+'\n':''}
+var needPick=false;
 function driveWrite(){
  if(!dirH)return;
  const txt=drvText();
  if(!txt||txt===dwLast)return; // editoare goale: nu suprascriu fisierul cu gol
  dwQ=dwQ.then(async()=>{
   try{
+   if(dirH.queryPermission&&await dirH.queryPermission({mode:'readwrite'})!=='granted'){drvBtn.textContent='Reconecteaza Drive';drvMsg('Folder: '+dirH.name+' - apasa Reconecteaza');return}
    const f=await dirH.getFileHandle(DRV_FILE,{create:true}),w=await f.createWritable();
-   await w.write(txt);await w.close();dwLast=txt;
+   await w.write(txt);await w.close();dwLast=txt;needPick=false;
+   if(drvBtn.textContent!=='Schimba folder')drvBtn.textContent='Schimba folder';
    const d=new Date();drvMsg('Scris in '+dirH.name+' la '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
-  }catch(e){drvBtn.textContent='Reconecteaza Drive';drvMsg('Nu s-a putut scrie in folder',true)}
+  }catch(e){needPick=true;drvBtn.textContent='Alege alt folder';drvMsg('Nu s-a putut scrie ('+(e&&e.name||'eroare')+(e&&e.message?': '+String(e.message).slice(0,70):'')+')',true)}
  });
 }
 async function drvInit(){
@@ -160,15 +163,15 @@ async function drvInit(){
 }
 drvBtn.addEventListener('click',async()=>{
  try{
-  if(dirH&&drvBtn.textContent==='Reconecteaza Drive'){
+  if(dirH&&!needPick&&drvBtn.textContent==='Reconecteaza Drive'){
    if(await dirH.requestPermission({mode:'readwrite'})==='granted'){drvBtn.textContent='Schimba folder';dwLast='';drvMsg('Folder: '+dirH.name);driveWrite();return}
   }
   const h=await window.showDirectoryPicker({mode:'readwrite',id:'er-drive'});
-  dirH=h;dwLast='';
+  dirH=h;dwLast='';needPick=false;
   try{await idb('readwrite',s=>s.put(h,'dir'))}catch(e){}
   drvBtn.textContent='Schimba folder';drvMsg('Folder: '+h.name);
   if(!drvText())drvMsg('Folder: '+h.name+' - se scrie cand ai text');
   driveWrite();
- }catch(e){if(e&&e.name!=='AbortError')drvMsg('Nu s-a putut alege folderul',true)}
+ }catch(e){if(e&&e.name!=='AbortError')drvMsg('Nu s-a putut alege folderul ('+(e.name||'eroare')+')',true)}
 });
 drvInit();
