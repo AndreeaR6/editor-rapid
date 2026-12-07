@@ -23,7 +23,10 @@ textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
 .foot{justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .msg{color:var(--accent)}
 [hidden]{display:none!important}
-#dl{margin:0 0 12px 6px;vertical-align:top;height:30px}
+#tools{display:inline-block;vertical-align:top;margin-left:6px}
+#tools button{height:30px}
+.stat{font-size:11px;color:var(--muted);margin-left:4px}
+.stat.bad{color:#a33}
 #tabs{display:inline-flex;gap:2px;padding:2px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 #tabs button{border:0;background:transparent;color:var(--muted);height:26px;padding:0 12px}
 #tabs button.on{background:var(--accent);color:#fff}
@@ -41,7 +44,7 @@ textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
 <link rel="icon" href="icon-192.png">
 </head>
 <body>
-<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button>
+<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <span id="drvst" class="stat"></span></span>
 <div id="list"></div>
 <section id="cal" class="pane" hidden></section>
 <section id="cly" class="pane" hidden></section>
