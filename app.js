@@ -6,7 +6,9 @@ function saveNow(){
  clearTimeout(saveTimer);
  try{
   const data=[...list.querySelectorAll('textarea')].map(x=>({v:x.value,w:x.style.width||'',h:x.style.height||''}));
+  const prev=loadSaved().map(d=>d.v||'').join('\u0001'),cur=data.map(d=>d.v).join('\u0001');
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+  if(!syncApplying&&prev!==cur&&(prev.replace(/\u0001/g,'').trim()||cur.replace(/\u0001/g,'').trim())){localStorage.setItem('er_ts',String(Date.now()));syncSoon()}
  }catch(e){}
  driveWrite();
 }
@@ -175,3 +177,77 @@ drvBtn.addEventListener('click',async()=>{
  }catch(e){if(e&&e.name!=='AbortError')drvMsg('Nu s-a putut alege folderul ('+(e.name||'eroare')+')',true)}
 });
 drvInit();
+
+// Sync cu Google Drive (merge si pe mobil): textele se trimit la un script Apps Script al ei, protejat cu o cheie
+// Cheia se scrie o singura data pe fiecare dispozitiv si ramane doar in browserul respectiv (localStorage), nu in cod
+const SYNC_URL='https://script.google.com/macros/s/AKfycbzn_GEmb2CZEvfYGp8Fq-TItVWok5b4de7zQWGyKy2sZzcIAFipnid0cDhka-v5EihMow/exec';
+var syncApplying=false,syncBusy=false,syncPending=false,syncTimer=0;
+const syncSt=document.getElementById('syncst');
+function syncMsg(m,bad){syncSt.textContent=m;syncSt.className='stat'+(bad?' bad':'')}
+function syncKey(){return store.get('er_key')}
+function localTs(){return Number(store.get('er_ts'))||0}
+function hhmm(){const d=new Date(),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())}
+async function syncPost(body,keep){
+ const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:syncKey()},body)),keepalive:!!keep});
+ return r.json();
+}
+function syncSoon(){
+ if(!syncKey())return;
+ clearTimeout(syncTimer);syncPending=true;
+ syncTimer=setTimeout(()=>{syncPending=false;if(syncBusy){syncSoon();return}syncBusy=true;doPush(false).finally(()=>{syncBusy=false})},2000);
+}
+async function doPush(keep){
+ try{
+  const cards=[...list.querySelectorAll('textarea')].map(x=>({v:x.value}));
+  const r=await syncPost({action:'put',ts:localTs()||Date.now(),cards},keep);
+  if(r.ok)syncMsg('Sync OK la '+hhmm());
+  else syncMsg(r.err==='key'?'Cheie gresita':'Eroare sync: '+String(r.err).slice(0,60),true);
+ }catch(e){syncMsg('Sync: fara conexiune',true)}
+}
+function syncApply(d){
+ syncApplying=true;
+ try{
+  const old=loadSaved(),cards=Array.isArray(d.cards)&&d.cards.length?d.cards:[{v:''}];
+  list.textContent='';
+  cards.forEach((c,i)=>{
+   const t=makeCard().querySelector('textarea');
+   t.value=typeof c.v==='string'?c.v:'';
+   const o=old[i];
+   if(o){if(/^\d+(\.\d+)?px$/.test(o.w))t.style.width=o.w;if(/^\d+(\.\d+)?px$/.test(o.h))t.style.height=o.h}
+   t.dispatchEvent(new Event('input'));
+  });
+  saveNow();
+  store.set('er_ts',String(d.ts));
+ }finally{syncApplying=false}
+}
+async function syncCheck(){
+ if(!syncKey()){syncMsg('Sync: introdu cheia (butonul Cheie)',true);return}
+ if(syncBusy)return;
+ syncBusy=true;
+ try{
+  syncMsg('Sync...');
+  const r=await syncPost({action:'get'});
+  if(!r.ok){syncMsg(r.err==='key'?'Cheie gresita':'Eroare sync: '+String(r.err).slice(0,60),true);return}
+  const rt=(r.data&&Number(r.data.ts))||0,lt=localTs();
+  if(rt>lt){syncApply(r.data);syncMsg('Preluat din Drive la '+hhmm())}
+  else if(lt>rt){await doPush(false)}
+  else syncMsg('Sync OK la '+hhmm());
+ }catch(e){syncMsg('Sync: fara conexiune',true)}
+ finally{syncBusy=false}
+}
+function keyUI(){
+ const box=document.getElementById('syncbox');
+ if(box.firstChild)return;
+ const i=document.createElement('input');i.type='password';i.autocomplete='new-password';i.placeholder='cheia (gol = sterge)';i.setAttribute('aria-label','Cheia de sincronizare');
+ const b=document.createElement('button');b.type='button';b.textContent='Salveaza cheia';
+ const go=()=>{store.set('er_key',i.value.trim());box.textContent='';if(syncKey())syncCheck();else syncMsg('Cheia a fost stearsa')};
+ b.onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};
+ box.append(i,' ',b);i.focus();
+}
+document.getElementById('sync').addEventListener('click',()=>{if(syncKey())syncCheck();else keyUI()});
+document.getElementById('synckeybtn').addEventListener('click',keyUI);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(syncPending&&syncKey()){clearTimeout(syncTimer);syncPending=false;doPush(true)}}
+ else syncCheck();
+});
+if(syncKey())syncCheck();

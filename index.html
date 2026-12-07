@@ -25,6 +25,7 @@ textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
 [hidden]{display:none!important}
 #tools{display:inline-block;vertical-align:top;margin-left:6px}
 #tools button{height:30px}
+#tools input{font:inherit;font-size:12px;height:30px;width:150px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
 .stat{font-size:11px;color:var(--muted);margin-left:4px}
 .stat.bad{color:#a33}
 #tabs{display:inline-flex;gap:2px;padding:2px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
@@ -44,7 +45,7 @@ textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
 <link rel="icon" href="icon-192.png">
 </head>
 <body>
-<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <span id="drvst" class="stat"></span></span>
+<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <span id="drvst" class="stat"></span> <button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button> <button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button> <span id="syncbox"></span> <span id="syncst" class="stat"></span></span>
 <div id="list"></div>
 <section id="cal" class="pane" hidden></section>
 <section id="cly" class="pane" hidden></section>
