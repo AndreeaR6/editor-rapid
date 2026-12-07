@@ -1,4 +1,20 @@
 const list=document.getElementById('list');
+// Auto-save: textele si dimensiunile editoarelor se pastreaza doar in acest browser (localStorage)
+const SAVE_KEY='er_cards';
+let saveTimer=0;
+function saveNow(){
+ clearTimeout(saveTimer);
+ try{
+  const data=[...list.querySelectorAll('textarea')].map(x=>({v:x.value,w:x.style.width||'',h:x.style.height||''}));
+  localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+ }catch(e){}
+}
+function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,300)}
+function loadSaved(){
+ try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'[]');return Array.isArray(d)?d:[]}catch(e){return []}
+}
+window.addEventListener('pagehide',saveNow);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 function clean(s){return s.replace(/\s*\(RT[^)]*\)/g,'').replace(/\s*\(site dedus din email\)/gi,'').replace(/^(Chat Olark\s+)?\d{1,2}\.\d{1,2}(\.\d{2,4})?:\s*/gm,'').replace(/;\s*rezolvat\b\.?/gi,'').replace(/[ \t]+$/gm,'')}
 function makeCard(after){
  const c=document.createElement('div');c.className='card';
@@ -6,7 +22,7 @@ function makeCard(after){
  const t=c.querySelector('textarea'),cnt=c.querySelector('.cnt'),msg=c.querySelector('.msg');
  const say=m=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},1800)};
  const upd=()=>{const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'};
- t.addEventListener('input',upd);
+ t.addEventListener('input',()=>{upd();saveSoon()});
  c.querySelector('.bar').addEventListener('click',async e=>{
   const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
   if(a==='copy'){if(!t.value){say('Nimic de copiat');return}
@@ -18,6 +34,7 @@ function makeCard(after){
   else if(a==='clr'){t.value='';upd();t.focus();say('Golit')}
   else if(a==='dup'){const n=makeCard(c);n.querySelector('textarea').focus()}
   else if(a==='del'){if(list.children.length>1){c.remove()}else{t.value='';upd();say('Ultimul editor ramane, golit')}}
+  if(a!=='copy')saveNow();
  });
  const g=c.querySelector('.grip');
  g.addEventListener('pointerdown',e=>{
@@ -26,13 +43,20 @@ function makeCard(after){
    const nxt=[...list.children].filter(x=>x!==c).find(x=>{const r=x.getBoundingClientRect();return ev.clientY<r.top+r.height/2});
    if(nxt!==c.nextElementSibling)list.insertBefore(c,nxt||null);
   };
-  const up=()=>{c.classList.remove('drag');document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
+  const up=()=>{c.classList.remove('drag');saveNow();document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
  });
+ if(window.ResizeObserver)new ResizeObserver(()=>saveSoon()).observe(t);
  if(after)after.after(c);else list.appendChild(c);
  upd();return c;
 }
-const first=makeCard();first.querySelector('textarea').focus();
+const saved=loadSaved();
+if(saved.length){
+ saved.forEach(d=>{const t=makeCard().querySelector('textarea');t.value=typeof d.v==='string'?d.v:'';if(/^\d+(\.\d+)?px$/.test(d.w))t.style.width=d.w;if(/^\d+(\.\d+)?px$/.test(d.h))t.style.height=d.h;t.dispatchEvent(new Event('input'))});
+ list.querySelector('textarea').focus();
+}else{
+ const first=makeCard();first.querySelector('textarea').focus();
+}
 // Aplicatie instalata (PWA): fisierele deschise cu 'Open with' ajung in editor
 if('launchQueue' in window){
  launchQueue.setConsumer(async p=>{
