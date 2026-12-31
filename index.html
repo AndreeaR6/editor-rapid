@@ -39,13 +39,42 @@ textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
 .pane input:focus{outline:2px solid var(--focus);outline-offset:1px}
 .hint{margin:6px 0 0;font-size:11px;color:var(--muted)}
 .err{color:#a33}
+.only-code{display:none}
+.is-code .only-code{display:flex}
+.is-code .only-text{display:none}
+select.lang{font:inherit;font-size:11px;font-weight:600;height:26px;max-width:130px;padding:0 4px;border:1px solid var(--accent);border-radius:6px;background:var(--panel);color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.code{width:340px;height:220px;min-width:240px;max-width:calc(100vw - 56px);min-height:90px;resize:both;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.code:focus-within{outline:2px solid var(--focus);outline-offset:1px}
+.is-code .code{min-width:min(480px,calc(100vw - 56px));min-height:200px}
+.review{margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.revhead,.rev{display:flex;flex-wrap:wrap;align-items:center;gap:4px;width:100%}
+.revhead strong{margin-right:auto;font-size:12px}
+.revlist{width:100%;max-height:230px;overflow:auto}
+.rev{padding:4px 0;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.rev .ctx{flex:1 1 100%;height:auto;border:0;padding:2px 0;background:none;text-align:left;font-size:12px;font-weight:400;overflow-wrap:anywhere}
+.rev mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 2px}
+.rev .best{border-color:var(--accent);color:var(--accent);font-weight:700}
+.prev{display:block;width:100%;height:260px;margin-top:6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.tagrow{margin-top:6px;align-items:center}
+.chips{display:contents}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 2px 0 8px;border-radius:11px;background:#dcebe6;color:#174f42;font-size:11px;font-weight:600}
+.chip button{border:0;background:none;color:inherit;height:22px;padding:0 6px}
+.tagin{font:inherit;font-size:11px;width:96px;height:22px;padding:0 8px;border:1px dashed var(--line);border-radius:11px;background:transparent;color:var(--ink)}
+.tagin:focus{outline:2px solid var(--focus)}
+.hintcode{border-color:var(--accent);color:var(--accent)}
+#filter{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}
+@media (pointer:coarse){button,select.lang,.btn{height:34px;padding:0 10px;font-size:13px}.tagin{height:30px;font-size:16px;width:120px}textarea{font-size:16px}.chip,.chip button{height:28px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f6f5f2">
 <link rel="icon" href="icon-192.png">
 </head>
 <body>
-<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <span id="drvst" class="stat"></span> <button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button> <button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button> <span id="syncbox"></span> <span id="syncst" class="stat"></span></span>
+<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><input id="q" type="search" placeholder="Cauta in editoare" aria-label="Cauta in toate editoarele"> <button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <span id="drvst" class="stat"></span> <button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button> <button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button> <span id="syncbox"></span> <span id="syncst" class="stat"></span></span>
+<div id="filter" role="group" aria-label="Filtru dupa etichete" hidden></div>
+<datalist id="taglist"></datalist>
 <div id="list"></div>
 <section id="cal" class="pane" hidden></section>
 <section id="cly" class="pane" hidden></section>

@@ -5,7 +5,7 @@ let saveTimer=0;
 function saveNow(){
  clearTimeout(saveTimer);
  try{
-  const data=[...list.querySelectorAll('textarea')].map(x=>({v:x.value,w:x.style.width||'',h:x.style.height||''}));
+  const data=[...list.querySelectorAll('textarea')].map(x=>({v:x.value,w:x.style.width||'',h:x.style.height||'',l:x._card.lang,g:x._card.tags}));
   const prev=loadSaved().map(d=>d.v||'').join('\u0001'),cur=data.map(d=>d.v).join('\u0001');
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
   if(!syncApplying&&prev!==cur&&(prev.replace(/\u0001/g,'').trim()||cur.replace(/\u0001/g,'').trim())){localStorage.setItem('er_ts',String(Date.now()));syncSoon()}
@@ -19,44 +19,192 @@ function loadSaved(){
 window.addEventListener('pagehide',saveNow);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 function clean(s){return s.replace(/\s*\(RT[^)]*\)/g,'').replace(/\s*\(site dedus din email\)/gi,'').replace(/^(Chat Olark\s+)?\d{1,2}\.\d{1,2}(\.\d{2,4})?:\s*/gm,'').replace(/;\s*rezolvat\b\.?/gi,'').replace(/[ \t]+$/gm,'')}
-function makeCard(after){
+// Limbaje: editorul de cod (cod.js) si dictionarul (ro.bin) se incarca doar la prima folosire
+const LANGS={text:'Text',html:'HTML',php:'PHP + HTML',js:'JavaScript',ts:'TypeScript',jsx:'React (JSX)',tsx:'React (TSX)',vue:'Vue',css:'CSS',scss:'SCSS',python:'Python',sql:'SQL (MySQL)',json:'JSON',xml:'XML',yaml:'YAML',md:'Markdown',java:'Java',kotlin:'Kotlin',c:'C',cpp:'C++',csharp:'C#',go:'Go',rust:'Rust',swift:'Swift',objc:'Objective-C',dart:'Dart (Flutter)',scala:'Scala',groovy:'Groovy',ruby:'Ruby',perl:'Perl',lua:'Lua',r:'R',haskell:'Haskell',pascal:'Pascal',vb:'VB / VBA',vbs:'VBScript',bash:'Bash / Linux',powershell:'PowerShell',jinja:'Twig / Liquid / Jinja',nginx:'Nginx',docker:'Dockerfile',ini:'INI / .env',diff:'Diff'};
+const EXT={html:'html',htm:'html',php:'php',js:'js',mjs:'js',ts:'ts',jsx:'jsx',tsx:'tsx',vue:'vue',css:'css',scss:'scss',py:'python',sql:'sql',json:'json',xml:'xml',svg:'xml',yml:'yaml',yaml:'yaml',md:'md',java:'java',kt:'kotlin',c:'c',h:'c',cpp:'cpp',cs:'csharp',go:'go',rs:'rust',swift:'swift',dart:'dart',rb:'ruby',pl:'perl',lua:'lua',r:'r',vb:'vb',bas:'vb',vbs:'vbs',sh:'bash',bat:'text',ps1:'powershell',twig:'jinja',liquid:'jinja',conf:'nginx',ini:'ini',env:'ini',diff:'diff',patch:'diff'};
+const jsLoad={};
+function loadJs(f){return jsLoad[f]||(jsLoad[f]=new Promise((ok,no)=>{const x=document.createElement('script');x.src=f;x.onload=ok;x.onerror=()=>{delete jsLoad[f];x.remove();no(new Error(f))};document.head.append(x)}))}
+async function needCod(){if(!window.ErCod)await loadJs('cod.js')}
+async function needCorect(){if(!window.ErCorect)await loadJs('corect.js');await ErCorect.load()}
+function guess(v){
+ const t=v.trim();if(t.length<12)return '';
+ if(/<\?(php|=)/.test(t))return 'php';
+ if(/^[\[{]/.test(t)){try{JSON.parse(t);return 'json'}catch(e){}}
+ if(/^<\?xml/.test(t))return 'xml';
+ if(/^<!doctype html|<\/(html|body|div|p|table|a|span|script|style|ul)>/i.test(t))return 'html';
+ if(/^\s*(SELECT\s[\s\S]+\sFROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET|CREATE\s+TABLE|DELETE\s+FROM|ALTER\s+TABLE)\s/im.test(t)&&/^(SELECT|INSERT|UPDATE|CREATE|DELETE|ALTER)\b/i.test(t))return 'sql';
+ if(/^#!.*\b(ba)?sh\b/.test(t))return 'bash';
+ if(/^\s*(def \w+\(.*\).*:|from [\w.]+ import |import \w+( as \w+)?$|if __name__)/m.test(t))return 'python';
+ if(/^\s*(const|let|var)\s+[\w{[]+.*=|=>\s*[{(]|function\s*\w*\(.*\)\s*\{|document\.|console\.log\(/m.test(t))return 'js';
+ if(/^[.#@]?[\w.#:\-, >]+\{\s*[\w-]+\s*:[^{}]+;?\s*\}/m.test(t))return 'css';
+ return '';
+}
+const esc=x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const knownWords=()=>{try{return new Set(JSON.parse(localStorage.getItem('er_dict')||'[]'))}catch(e){return new Set()}};
+const cleanTag=x=>String(x).replace(/^#/,'').replace(/\s+/g,' ').trim().slice(0,30);
+// SMS: 160 de caractere (153 la mesaje lungi); cu diacritice sau emoji 70 (67)
+const GSM='@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà',GSM2='^{}\\[~]|€';
+function smsInfo(v){
+ let n=0,uni=false;for(const ch of v){if(GSM.includes(ch))n++;else if(GSM2.includes(ch))n+=2;else{uni=true;break}}
+ if(uni)n=v.length;
+ const one=uni?70:160,many=uni?67:153;
+ return (n<=one?1:Math.ceil(n/many))+' SMS'+(uni?' (cu diacritice/emoji)':'');
+}
+function makeCard(after,meta){
  const c=document.createElement('div');c.className='card';
- c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><button data-a="copy">Copiaza</button><button data-a="diac">Fara diacritice</button><button data-a="ws">Curata spatii</button><button data-a="desc">Curata descrierea</button><button data-a="clr">Goleste</button><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div><textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="row foot"><span class="cnt"></span><span class="msg" aria-live="polite"></span></div>';
- const t=c.querySelector('textarea'),cnt=c.querySelector('.cnt'),msg=c.querySelector('.msg');
- const say=m=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},1800)};
- const upd=()=>{const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'};
- t.addEventListener('input',()=>{upd();saveSoon()});
- c.querySelector('.bar').addEventListener('click',async e=>{
+ c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="clr">Goleste</button><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div>'
+ +'<div class="row bar only-text"><button data-a="diacp" title="Pune diacritice in text sau doar in selectie">Pune diacritice</button><button data-a="diac">Fara diacritice</button><button data-a="fix" title="Arata greselile; nu schimba nimic fara clic">Verifica textul</button><button data-a="ws">Curata spatii</button><button data-a="desc">Curata descrierea</button></div>'
+ +'<div class="row bar only-code"><button data-a="find" title="Ctrl+F">Cauta / inlocuieste</button><button data-a="ind" title="Aranjeaza spatiile de la inceputul randurilor">Aranjeaza codul</button><button data-a="prev" aria-pressed="false">Previzualizare</button><button data-a="file" title="Descarca un fisier cu extensia potrivita">Salveaza fisier</button><button data-a="diac">Fara diacritice</button></div>'
+ +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
+ +'<div class="row tagrow"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"></div>'
+ +'<div class="row foot"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div>';
+ const $=q=>c.querySelector(q),t=$('textarea'),cnt=$('.cnt'),msg=$('.msg'),code=$('.code'),rev=$('.review'),prev=$('.prev'),sel=$('.lang'),hint=$('.hintcode');
+ const st=t._card={lang:'text',tags:[]};
+ let cm=null,past=[],quiet=false,pt=0;
+ const say=(m,ms)=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},ms||1800)};
+ const upd=()=>{const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
+ const drawPrev=()=>{if(prev.hidden)return;clearTimeout(pt);pt=setTimeout(()=>{prev.srcdoc=t.value},300)};
+ const closeRev=()=>{rev.hidden=true;rev.textContent=''};
+ const setVal=v=>{ // schimbare facuta din buton: se poate anula cu Inapoi
+  if(v===t.value)return false;
+  past.push(t.value);if(past.length>50)past.shift();$('[data-a=undo]').disabled=false;
+  put(v);return true;
+ };
+ const put=v=>{t.value=v;quiet=true;if(cm)cm.set(v);quiet=false;upd();drawPrev()};
+ t.addEventListener('input',()=>{if(cm&&cm.get()!==t.value){quiet=true;cm.set(t.value);quiet=false}closeRev();upd();drawPrev();saveSoon()});
+ t.addEventListener('paste',()=>setTimeout(()=>{const g=st.lang==='text'&&guess(t.value);hint.hidden=!g;if(g){hint.textContent='Pare '+LANGS[g]+' - coloreaza';hint.onclick=()=>setLang(g)}},0));
+ const setLang=async k=>{
+  if(!LANGS[k])k='text';
+  hint.hidden=true;closeRev();
+  if(k!=='text'){
+   try{await needCod()}catch(e){sel.value=st.lang;say('Editorul de cod nu s-a incarcat',4000);return}
+  }
+  st.lang=k;sel.value=k;const on=k!=='text';
+  c.classList.toggle('is-code',on);
+  $('[data-a=prev]').hidden=k!=='html';
+  $('[data-a=ind]').hidden=/^(python|yaml|md|diff|ini|docker|haskell)$/.test(k);
+  if(k!=='html'){prev.hidden=true;$('[data-a=prev]').setAttribute('aria-pressed','false')}
+  if(on){
+   if(!cm){
+    code.style.width=t.style.width;code.style.height=t.style.height;
+    t.hidden=true;code.hidden=false;
+    cm=ErCod.mount(code,{doc:t.value,lang:k,change:v=>{if(quiet)return;t.value=v;upd();drawPrev();saveSoon()}});
+   }else cm.lang(k);
+  }else if(cm){cm.destroy();cm=null;code.textContent='';code.hidden=true;t.hidden=false}
+  upd();saveSoon();
+ };
+ st.setLang=setLang;
+ sel.addEventListener('change',()=>setLang(sel.value).then(()=>cm?cm.focus():t.focus()));
+ // etichete
+ const drawTags=()=>{
+  const b=$('.chips');b.textContent='';
+  st.tags.forEach(g=>{const s=document.createElement('span');s.className='chip';s.append('#'+g);const x=document.createElement('button');x.textContent='×';x.title='Scoate eticheta';x.setAttribute('aria-label','Scoate eticheta '+g);x.onclick=()=>{st.tags=st.tags.filter(y=>y!==g);drawTags();saveSoon()};s.append(x);b.append(s)});
+  drawFilter();
+ };
+ st.setTags=a=>{st.tags=[...new Set((Array.isArray(a)?a:[]).map(cleanTag).filter(Boolean))];drawTags()};
+ const ti=$('.tagin'),addTag=()=>{const g=cleanTag(ti.value);ti.value='';if(!g)return;st.setTags([...st.tags,g]);saveSoon()};
+ ti.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();addTag()}});
+ ti.addEventListener('blur',addTag);
+ // propuneri: fiecare se accepta separat
+ const review=(items,title)=>{
+  rev.textContent='';rev.hidden=false;
+  const live=items.slice();
+  const shift=(it,d)=>{for(const x of live)if(x.s>=it.e){x.s+=d;x.e+=d}};
+  const use=(it,o)=>{setVal(t.value.slice(0,it.s)+o+t.value.slice(it.e));live.splice(live.indexOf(it),1);shift(it,o.length-(it.e-it.s))};
+  const draw=()=>{
+   rev.textContent='';
+   const h=document.createElement('div');h.className='revhead';
+   const b=document.createElement('strong');b.textContent=live.length?title+': '+live.length:'Gata, nu mai e nimic de verificat';h.append(b);
+   const mk=(l,f,p)=>{const x=document.createElement('button');x.textContent=l;x.onclick=f;(p||h).append(x);return x};
+   if(live.some(i=>i.opts.length))mk('Aplica prima varianta la toate',()=>{const before=t.value;let v=before;[...live].sort((a,b)=>b.s-a.s).forEach(i=>{if(i.opts.length)v=v.slice(0,i.s)+i.opts[0]+v.slice(i.e)});setVal(v);closeRev();saveNow();say('Aplicat; Inapoi anuleaza tot',4000)});
+   mk('Inchide',closeRev);
+   rev.append(h);
+   const l=document.createElement('div');l.className='revlist';
+   live.slice(0,200).forEach(it=>{
+    const r=document.createElement('div');r.className='rev';
+    const w=document.createElement('button');w.className='ctx';w.title='Arata in text';
+    const a=t.value.slice(Math.max(0,it.s-18),it.s).replace(/\s+/g,' '),z=t.value.slice(it.e,it.e+18).replace(/\s+/g,' ');
+    const m=document.createElement('mark');m.textContent=it.old.trim()?it.old:'␣'.repeat(it.old.length);w.append(a,m,z);
+    w.onclick=()=>{t.focus();t.setSelectionRange(it.s,it.e)};r.append(w);
+    it.opts.forEach((o,n)=>{const x=mk(it.label||o,()=>{use(it,o);draw();saveNow()},r);if(!n)x.className='best'});
+    if(!it.opts.length){const n=document.createElement('span');n.textContent='nu e in dictionar';r.append(n)}
+    mk('Lasa asa',()=>{live.splice(live.indexOf(it),1);draw()},r);
+    if(it.word)mk('E corect mereu',()=>{const d=knownWords();d.add(it.word);store.set('er_dict',JSON.stringify([...d]));for(let i=live.length;i--;)if(live[i].word===it.word)live.splice(i,1);draw()},r);
+    l.append(r);
+   });
+   rev.append(l);
+  };
+  draw();
+ };
+ const area=()=>{const s=t.selectionStart,e=t.selectionEnd;return s!==e?[s,e]:[0,t.value.length]};
+ c.addEventListener('click',async e=>{
   const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
+  if(a!=='diacp'&&a!=='fix'&&a!=='copy')closeRev();
   if(a==='copy'){if(!t.value){say('Nimic de copiat');return}
    try{await navigator.clipboard.writeText(t.value);say('Copiat')}
-   catch(x){t.select();let ok=false;try{ok=document.execCommand('copy')}catch(y){}say(ok?'Copiat':'Nu s-a putut copia')}}
-  else if(a==='diac'){t.value=t.value.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ș|ş/g,'s').replace(/Ș|Ş/g,'S').replace(/ț|ţ/g,'t').replace(/Ț|Ţ/g,'T');upd();say('Diacritice scoase')}
-  else if(a==='ws'){t.value=t.value.split('\n').map(l=>l.replace(/[ \t]+$/,'').replace(/ {2,}/g,' ')).join('\n').replace(/\n{3,}/g,'\n\n').trim();upd();say('Spatii curatate')}
-  else if(a==='desc'){const s=t.selectionStart,f=t.selectionEnd,sel=s!==f;t.value=sel?t.value.slice(0,s)+clean(t.value.slice(s,f))+t.value.slice(f):clean(t.value);upd();say(sel?'Selectia curatata':'Descrieri curatate')}
-  else if(a==='clr'){t.value='';upd();t.focus();say('Golit')}
-  else if(a==='dup'){const n=makeCard(c);n.querySelector('textarea').focus()}
-  else if(a==='del'){if(list.children.length>1){c.remove()}else{t.value='';upd();say('Ultimul editor ramane, golit')}}
+   catch(x){const h=t.hidden;t.hidden=false;t.select();let ok=false;try{ok=document.execCommand('copy')}catch(y){}t.hidden=h;say(ok?'Copiat':'Nu s-a putut copia')}}
+  else if(a==='undo'){if(past.length)put(past.pop());e.target.disabled=!past.length;say('Anulat')}
+  else if(a==='diac'){setVal(t.value.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ș|ş/g,'s').replace(/Ș|Ş/g,'S').replace(/ț|ţ/g,'t').replace(/Ț|Ţ/g,'T'));say('Diacritice scoase')}
+  else if(a==='diacp'||a==='fix'){
+   if(!t.value.trim()){say('Nu e text');return}
+   e.target.disabled=true;say('Se verifica...',8000);
+   try{
+    await needCorect();const[s,f]=area(),v=t.value;
+    if(a==='diacp'){const r=await ErCorect.diacritics(v,s,f);if(t.value===v){setVal(r.text);say(r.sure+' cuvinte cu diacritice',4000);if(r.items.length)review(r.items,'De ales dupa sens');else closeRev()}}
+    else{const r=await ErCorect.check(v,s,f,knownWords());if(t.value===v){say('');review(r,'De verificat')}}
+   }catch(x){say('Dictionarul nu s-a incarcat',4000)}
+   e.target.disabled=false;
+  }
+  else if(a==='ws'){setVal(t.value.split('\n').map(l=>l.replace(/[ \t]+$/,'').replace(/ {2,}/g,' ')).join('\n').replace(/\n{3,}/g,'\n\n').trim());say('Spatii curatate')}
+  else if(a==='desc'){const s=t.selectionStart,f=t.selectionEnd,x=s!==f;setVal(x?t.value.slice(0,s)+clean(t.value.slice(s,f))+t.value.slice(f):clean(t.value));say(x?'Selectia curatata':'Descrieri curatate')}
+  else if(a==='find'){if(cm)cm.find()}
+  else if(a==='ind'){if(cm){
+   if(st.lang==='json'){try{setVal(JSON.stringify(JSON.parse(t.value),null,2));say('Aranjat')}catch(x){say('JSON gresit: '+String(x.message).slice(0,80),6000)}}
+   else{const b=t.value;cm.indent();if(t.value!==b){past.push(b);$('[data-a=undo]').disabled=false}say('Aranjat')}}}
+  else if(a==='prev'){prev.hidden=!prev.hidden;e.target.setAttribute('aria-pressed',String(!prev.hidden));drawPrev()}
+  else if(a==='file'){
+   const u=URL.createObjectURL(new Blob([t.value],{type:'text/plain;charset=utf-8'})),l=document.createElement('a');
+   l.href=u;l.download=(st.lang==='docker'?'Dockerfile':'cod.'+(({bash:'sh',ini:'ini',jinja:'twig',objc:'m',scala:'scala',groovy:'groovy',haskell:'hs',pascal:'pas'})[st.lang]||Object.keys(EXT).find(k=>EXT[k]===st.lang)||'txt'));document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);say('Descarcat: '+l.download)}
+  else if(a==='clr'){setVal('');(cm||t).focus();say('Golit')}
+  else if(a==='dup'){const n=makeCard(c,{l:st.lang});n.querySelector('textarea').focus()}
+  else if(a==='del'){if(list.children.length>1){if(cm)cm.destroy();c.remove();drawFilter()}else{setVal('');say('Ultimul editor ramane, golit')}}
   if(a!=='copy')saveNow();
  });
  const g=c.querySelector('.grip');
  g.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;e.preventDefault();c.classList.add('drag');
   const mv=ev=>{
-   const nxt=[...list.children].filter(x=>x!==c).find(x=>{const r=x.getBoundingClientRect();return ev.clientY<r.top+r.height/2});
+   const nxt=[...list.children].filter(x=>x!==c&&!x.hidden).find(x=>{const r=x.getBoundingClientRect();return ev.clientY<r.top+r.height/2});
    if(nxt!==c.nextElementSibling)list.insertBefore(c,nxt||null);
   };
   const up=()=>{c.classList.remove('drag');saveNow();document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
  });
- if(window.ResizeObserver)new ResizeObserver(()=>saveSoon()).observe(t);
+ if(window.ResizeObserver){
+  new ResizeObserver(()=>saveSoon()).observe(t);
+  new ResizeObserver(()=>{if(code.hidden)return;if(code.style.width)t.style.width=code.style.width;if(code.style.height)t.style.height=code.style.height;saveSoon()}).observe(code);
+ }
  if(after)after.after(c);else list.appendChild(c);
+ st.setTags(meta&&meta.g);
+ if(meta&&meta.l&&meta.l!=='text')setLang(meta.l);
  upd();return c;
+}
+// Filtru dupa etichete; apare doar daca exista etichete
+var filterTag='';
+function drawFilter(){
+ const box=document.getElementById('filter');if(!box)return;
+ const all=[...new Set([...list.querySelectorAll('textarea')].flatMap(x=>x._card.tags))].sort();
+ if(!all.includes(filterTag))filterTag='';
+ box.hidden=!all.length;box.textContent='';
+ document.getElementById('taglist').innerHTML=all.map(g=>'<option value="'+esc(g)+'">').join('');
+ for(const g of['',...all]){const b=document.createElement('button');b.type='button';b.textContent=g?'#'+g:'Toate';b.setAttribute('aria-pressed',String(g===filterTag));b.onclick=()=>{filterTag=g;drawFilter()};box.append(b)}
+ const nrm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=nrm(document.getElementById('q').value.trim());
+ for(const c of list.children){const x=c.querySelector('textarea');c.hidden=(!!filterTag&&!x._card.tags.includes(filterTag))||(!!q&&!nrm(x.value+' #'+x._card.tags.join(' #')).includes(q))}
 }
 const saved=loadSaved();
 if(saved.length){
- saved.forEach(d=>{const t=makeCard().querySelector('textarea');t.value=typeof d.v==='string'?d.v:'';if(/^\d+(\.\d+)?px$/.test(d.w))t.style.width=d.w;if(/^\d+(\.\d+)?px$/.test(d.h))t.style.height=d.h;t.dispatchEvent(new Event('input'))});
- list.querySelector('textarea').focus();
+ saved.forEach(d=>{const t=makeCard(null,d).querySelector('textarea');t.value=typeof d.v==='string'?d.v:'';if(/^\d+(\.\d+)?px$/.test(d.w))t.style.width=d.w;if(/^\d+(\.\d+)?px$/.test(d.h))t.style.height=d.h;t.dispatchEvent(new Event('input'))});
+ drawFilter();list.querySelector('textarea').focus();
 }else{
  const first=makeCard();first.querySelector('textarea').focus();
 }
@@ -64,10 +212,11 @@ if(saved.length){
 if('launchQueue' in window){
  launchQueue.setConsumer(async p=>{
   for(const h of p.files){
-   const txt=await (await h.getFile()).text();
-   let t=[...list.querySelectorAll('textarea')].find(x=>!x.value);
+   const file=await h.getFile(),txt=await file.text();
+   let t=[...list.querySelectorAll('textarea')].find(x=>!x.value&&!x.closest('.card').hidden);
    if(!t){t=makeCard().querySelector('textarea')}
    t.value=txt;t.dispatchEvent(new Event('input'));
+   t._card.setLang(EXT[(file.name.split('.').pop()||'').toLowerCase()]||'text');
   }
   showTab('text');
  });
@@ -109,6 +258,7 @@ function showTab(t){
  document.getElementById('tools').hidden=t!=='text';
  const p=panes[t];if(p._draw&&!p.dataset.d){p.dataset.d='1';p._draw()}
 }
+document.getElementById('q').addEventListener('input',()=>drawFilter());
 tabs.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t)showTab(t)});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 
@@ -209,10 +359,12 @@ function syncApply(d){
  try{
   const old=loadSaved(),cards=Array.isArray(d.cards)&&d.cards.length?d.cards:[{v:''}];
   list.textContent='';
+  // limbajul si etichetele raman pe dispozitiv: se regasesc dupa text, apoi dupa pozitie
+  const taken=new Set(),pick=cards.map(c=>{const n=old.findIndex((o,j)=>!taken.has(j)&&o.v===c.v);if(n>=0)taken.add(n);return n});
   cards.forEach((c,i)=>{
-   const t=makeCard().querySelector('textarea');
+   const n=pick[i]>=0?pick[i]:(old[i]&&!taken.has(i)?i:-1);if(n>=0)taken.add(n);const o=old[n];
+   const t=makeCard(null,o).querySelector('textarea');
    t.value=typeof c.v==='string'?c.v:'';
-   const o=old[i];
    if(o){if(/^\d+(\.\d+)?px$/.test(o.w))t.style.width=o.w;if(/^\d+(\.\d+)?px$/.test(o.h))t.style.height=o.h}
    t.dispatchEvent(new Event('input'));
   });

@@ -12,6 +12,6 @@
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
   ],
   "file_handlers": [
-    { "action": "./", "accept": { "text/plain": [".txt", ".md", ".log"] } }
+    { "action": "./", "accept": { "text/plain": [".txt", ".md", ".log", ".html", ".htm", ".php", ".js", ".ts", ".jsx", ".tsx", ".vue", ".css", ".scss", ".py", ".sql", ".json", ".xml", ".yml", ".yaml", ".ini", ".sh", ".ps1", ".java", ".c", ".cpp", ".cs", ".go", ".rb", ".twig", ".liquid"] } }
   ]
 }

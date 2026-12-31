@@ -1,0 +1,3 @@
+cod.js contine CodeMirror 6 (https://codemirror.net), licenta MIT, Copyright (C) Marijn Haverbeke si altii.
+ro.bin contine formele din dictionarul romanesc Rospell / Hunspell 3.3.10 (http://rospell.sourceforge.net), licenta GPL 2.0 / LGPL 2.1 / MPL 1.1,
+si frecventele cuvintelor din wordfreq (https://github.com/rspeer/wordfreq), date sub CC BY-SA 4.0.
