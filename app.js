@@ -131,7 +131,7 @@ function makeCard(after,meta){
  const st=t._card={lang:'text',tags:[],hid:(meta&&meta.i)||'',priv:!!(meta&&meta.priv),okSec:!!(meta&&meta.s),safe:meta&&typeof meta.v==='string'?meta.v:''};
  let cm=null,past=[],quiet=false,pt=0;
  const say=(m,ms)=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},ms||1800)};
- const upd=()=>{secNote();const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
+ const upd=()=>{secNote();cmpSoon();const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
  const drawPrev=()=>{if(prev.hidden)return;clearTimeout(pt);pt=setTimeout(()=>{prev.srcdoc=t.value},300)};
  const note=$('.note'),pBtn=$('[data-a=priv]');
  const secNote=()=>{
@@ -312,7 +312,7 @@ function makeCard(after,meta){
    l.href=u;l.download=(st.lang==='docker'?'Dockerfile':'cod.'+(({bash:'sh',ini:'ini',jinja:'twig',objc:'m',scala:'scala',groovy:'groovy',haskell:'hs',pascal:'pas'})[st.lang]||Object.keys(EXT).find(k=>EXT[k]===st.lang)||'txt'));document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);say('Descarcat: '+l.download)}
   else if(a==='clr'){setVal('');(cm||t).focus();say('Golit')}
   else if(a==='dup'){const n=makeCard(c,{l:st.lang,priv:st.priv});n.querySelector('textarea').focus()}
-  else if(a==='del'){if(list.children.length>1){histNote([t]);if(cm)cm.destroy();c.remove();drawFilter()}else{setVal('');say('Ultimul editor ramane, golit')}}
+  else if(a==='del'){if(list.children.length>1){histNote([t]);if(cm)cm.destroy();c.remove();cmpSoon();drawFilter()}else{setVal('');say('Ultimul editor ramane, golit')}}
   if(a!=='copy')saveNow();
  });
  const g=c.querySelector('.grip');
@@ -334,6 +334,102 @@ function makeCard(after,meta){
  if(meta&&meta.l&&meta.l!=='text')setLang(meta.l);
  if(st.priv){c.classList.add('is-priv');pBtn.setAttribute('aria-pressed','true')}
  upd();return c;
+}
+// Compara: diferente intre doua editoare; doar pe ecran, nu se salveaza nimic
+var cmpA=null,cmpB=null,cmpSide=null,cmpWs=false,cmpTimer=0;
+// intoarce pasi [op,i,j]: 0 = la fel, -1 = doar in a, 1 = doar in b (algoritmul Myers)
+function diffSeq(a,b,eq){
+ let s=0,ea=a.length,eb=b.length;const out=[];
+ while(s<ea&&s<eb&&eq(a[s],b[s])){out.push([0,s,s]);s++}
+ while(ea>s&&eb>s&&eq(a[ea-1],b[eb-1])){ea--;eb--}
+ const n=ea-s,m=eb-s,max=Math.min(n+m,1500),off=max+1,V=new Int32Array(2*max+3),T=[];let D=-1;
+ if(n+m){
+  outer:for(let d=0;d<=max;d++){
+   T.push(V.slice(off-d-1,off+d+2));
+   for(let k=-d;k<=d;k+=2){
+    let x=k===-d||(k!==d&&V[off+k-1]<V[off+k+1])?V[off+k+1]:V[off+k-1]+1,y=x-k;
+    while(x<n&&y<m&&eq(a[s+x],b[s+y])){x++;y++}
+    V[off+k]=x;if(x>=n&&y>=m){D=d;break outer}
+   }
+  }
+  if(D<0){for(let i=0;i<n;i++)out.push([-1,s+i,s]);for(let j=0;j<m;j++)out.push([1,ea,s+j])} // prea diferite: bloc intreg
+  else{
+   const mid=[];let x=n,y=m;
+   for(let d=D;d>=0;d--){
+    const P=T[d],g=k=>P[k+d+1],k=x-y,pk=k===-d||(k!==d&&g(k-1)<g(k+1))?k+1:k-1,px=d?g(pk):0,py=d?px-pk:0;
+    while(x>px&&y>py){x--;y--;mid.push([0,s+x,s+y])}
+    if(d){if(x===px){y--;mid.push([1,s+x,s+y])}else{x--;mid.push([-1,s+x,s+y])}}
+   }
+   out.push(...mid.reverse());
+  }
+ }
+ for(let i=0;ea+i<a.length;i++)out.push([0,ea+i,eb+i]);
+ return out;
+}
+const cmpWords=v=>v.match(/[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu)||[];
+// randuri: {t:'=',a,b} la fel, {t:'~'} schimbat, {t:'-'} doar in primul, {t:'+'} doar in al doilea
+function cmpRows(A,B,ws){
+ const a=A.split('\n'),b=B.split('\n'),f=ws?v=>v.replace(/\s+/g,' ').trim():v=>v,fa=a.map(f),fb=b.map(f),rows=[];let del=[],ins=[];
+ const flush=()=>{
+  const n=Math.min(del.length,ins.length);
+  for(let i=0;i<n;i++){
+   const x=cmpWords(a[del[i]]),y=cmpWords(b[ins[i]]),w=x.length+y.length<6000?diffSeq(x,y,(p,q)=>p===q||(ws&&!p.trim()&&!q.trim())):null;
+   let same=0,all=0;if(w)for(const o of w){const v=o[0]===1?y[o[2]]:x[o[1]];if(v.trim()){all+=o[0]?1:2;if(!o[0])same+=2}}
+   if(w&&same/all>=.35)rows.push({t:'~',a:del[i],b:ins[i],w,x,y});
+   else rows.push({t:'-',a:del[i]},{t:'+',b:ins[i]});
+  }
+  for(let i=n;i<del.length;i++)rows.push({t:'-',a:del[i]});
+  for(let i=n;i<ins.length;i++)rows.push({t:'+',b:ins[i]});
+  del=[];ins=[];
+ };
+ for(const[o,i,j]of diffSeq(fa,fb,(p,q)=>p===q)){if(!o){flush();rows.push({t:'=',a:i,b:j})}else if(o<0)del.push(i);else ins.push(j)}
+ flush();return{a,b,rows};
+}
+function cmpSoon(){const b=document.getElementById('cmp');if(!b||b.hidden)return;clearTimeout(cmpTimer);cmpTimer=setTimeout(drawCmp,250)}
+function closeCmp(){const b=document.getElementById('cmp');b.hidden=true;b.textContent='';document.getElementById('cmpbtn').setAttribute('aria-expanded','false');cmpA=cmpB=null}
+function drawCmp(){
+ const box=document.getElementById('cmp'),btn=document.getElementById('cmpbtn');
+ const el=(k,p,...ch)=>{const e=Object.assign(document.createElement(k),p||{});e.append(...ch);return e};
+ let ts=[...list.querySelectorAll('textarea')];
+ if(ts.length<2){makeCard();ts=[...list.querySelectorAll('textarea')]}
+ const ord=[...ts.filter(t=>t.value.trim()),...ts.filter(t=>!t.value.trim())];
+ if(!ts.includes(cmpA))cmpA=ord.find(t=>t!==cmpB);
+ if(!ts.includes(cmpB)||cmpB===cmpA)cmpB=ord.find(t=>t!==cmpA);
+ if(cmpSide===null)cmpSide=window.innerWidth>=820;
+ const keep=box.contains(document.activeElement)&&document.activeElement.dataset.f,old=box.querySelector('.cmpout'),top=old?old.scrollTop:0;
+ box.hidden=false;btn.setAttribute('aria-expanded','true');box.textContent='';
+ const pick=(cur,set,lab,f)=>{
+  const o=el('select',{className:'lang',onchange:()=>{set(ts[+o.value]);drawCmp()}});o.setAttribute('aria-label',lab);o.dataset.f=f;
+  ts.forEach((t,i)=>o.append(el('option',{value:String(i),selected:t===cur,textContent:(i+1)+'. '+(t.value.trim().replace(/\s+/g,' ').slice(0,28)||'(gol)')})));return o;
+ };
+ const tg=(txt,on,fn,f)=>{const b=el('button',{textContent:txt,onclick:()=>{fn();drawCmp()}});b.setAttribute('aria-pressed',String(on));b.dataset.f=f;return b};
+ const R=cmpRows(cmpA.value,cmpB.value,cmpWs),N=R.rows.reduce((n,x)=>(n[x.t]++,n),{'=':0,'~':0,'-':0,'+':0});
+ const dif=N['~']+N['-']+N['+'],sum=!cmpA.value.trim()||!cmpB.value.trim()?'Pune cate un text in fiecare editor ales':!dif?(cmpA.value===cmpB.value?'Textele sunt identice':'La fel, difera doar spatiile'):[N['~']&&N['~']+(N['~']>1?' randuri schimbate':' rand schimbat'),N['-']&&N['-']+(N['-']>1?' scoase':' scos'),N['+']&&N['+']+(N['+']>1?' adaugate':' adaugat')].filter(Boolean).join(', ');
+ const sw=el('button',{textContent:'Inverseaza',onclick:()=>{[cmpA,cmpB]=[cmpB,cmpA];drawCmp()}});sw.dataset.f='sw';
+ box.append(el('div',{className:'revhead'},el('strong',{textContent:sum}),el('button',{textContent:'Inchide',onclick:closeCmp})),
+  el('div',{className:'fields'},pick(cmpA,t=>{if(t===cmpB)cmpB=cmpA;cmpA=t},'Textul vechi','a'),el('span',{className:'cmpar',textContent:'→'}),pick(cmpB,t=>{if(t===cmpA)cmpA=cmpB;cmpB=t},'Textul nou','b'),sw,tg('Alaturat',cmpSide,()=>{cmpSide=!cmpSide},'side'),tg('Ignora spatiile',cmpWs,()=>{cmpWs=!cmpWs},'ws')));
+ const out=el('div',{className:'cmpout'+(cmpSide?' side':''),tabIndex:0});out.setAttribute('role','region');out.setAttribute('aria-label','Diferente');out.dataset.f='out';
+ const cell=(cls,no,sign,cont)=>{const c=el('div',{className:'cl '+cls},el('i',{textContent:no===undefined?'':String(no+1)}),el('u',{textContent:sign}));const v=el('span');v.append(...[].concat(cont));c.append(v);return c};
+ const part=(x,side)=>{const o=[];for(const[p,i,j]of x.w){if(p&&p!==side)continue;const v=p===1?x.y[j]:side===1?x.y[j]:x.x[i];const last=o[o.length-1];if(last&&last.m===!!p)last.v+=v;else o.push({m:!!p,v})}return o.map(z=>z.m?el('mark',{textContent:z.v}):z.v)};
+ const nul=()=>el('div',{className:'cl nul'});
+ const line=x=>{
+  if(x.t==='=')return cmpSide?[cell('',x.a,'',R.a[x.a]),cell('',x.b,'',R.b[x.b])]:[cell('',x.b,'',R.b[x.b])];
+  if(x.t==='~')return[cell('del',x.a,'-',part(x,-1)),cell('ins',x.b,'+',part(x,1))];
+  if(x.t==='-')return cmpSide?[cell('del all',x.a,'-',R.a[x.a]),nul()]:[cell('del all',x.a,'-',R.a[x.a])];
+  return cmpSide?[nul(),cell('ins all',x.b,'+',R.b[x.b])]:[cell('ins all',x.b,'+',R.b[x.b])];
+ };
+ if(dif)for(let i=0;i<R.rows.length;){
+  let j=i;while(j<R.rows.length&&R.rows[j].t==='=')j++;
+  const n=j-i,h=i?2:0,t=j<R.rows.length?2:0; // doua randuri de context in jurul diferentelor
+  if(n>h+t+2){
+   const eqs=R.rows.slice(i,j);eqs.slice(0,h).forEach(x=>out.append(...line(x)));
+   const hid=eqs.slice(h,n-t),b=el('button',{className:'cmpmore',textContent:'⋯ '+hid.length+' randuri la fel',onclick:()=>b.replaceWith(...hid.flatMap(line))});out.append(b);
+   if(t)eqs.slice(n-t).forEach(x=>out.append(...line(x)));
+  }else R.rows.slice(i,j).forEach(x=>out.append(...line(x)));
+  i=j;if(i<R.rows.length)out.append(...line(R.rows[i++]));
+ }
+ if(dif&&cmpA.value.trim()&&cmpB.value.trim()){box.append(out);out.scrollTop=top}
+ if(keep){const f=box.querySelector('[data-f="'+keep+'"]');if(f)f.focus()}
 }
 // Panoul Istoric
 function drawHist(q){
@@ -446,9 +542,10 @@ setupPane(panes.cly,{key:'er_cly',url:clyUrl,open:'https://calendly.com/app/sche
 function showTab(t){
  for(const k in panes)panes[k].hidden=k!==t;
  for(const b of tabs.children){const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)}
- document.getElementById('tools').hidden=t!=='text';if(t!=='text')closeHist();
+ document.getElementById('tools').hidden=t!=='text';if(t!=='text'){closeHist();closeCmp()}
  const p=panes[t];if(p._draw&&!p.dataset.d){p.dataset.d='1';p._draw()}
 }
+document.getElementById('cmpbtn').addEventListener('click',()=>{if(document.getElementById('cmp').hidden)drawCmp();else closeCmp()});
 document.getElementById('histbtn').addEventListener('click',()=>{if(document.getElementById('hist').hidden){saveNow();drawHist()}else closeHist()});
 document.getElementById('q').addEventListener('input',()=>drawFilter());
 tabs.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t)showTab(t)});
