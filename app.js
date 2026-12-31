@@ -2,6 +2,10 @@ const list=document.getElementById('list');
 // Auto-save: textele si dimensiunile editoarelor se pastreaza doar in acest browser (localStorage)
 const SAVE_KEY='er_cards';
 let saveTimer=0;
+// Privat: editorul nu ajunge in browser, istoric, folderul Drive, sync sau 'Descarca'
+const pubCards=()=>[...list.querySelectorAll('textarea')].filter(x=>!x._card.priv);
+// Text cu o posibila cheie/parola: pana alege ea, se pastreaza doar ultima varianta de dinainte
+function safeVal(x){const st=x._card;if(!st.okSec&&hasSecret(x.value))return st.safe;return st.safe=x.value}
 // Istoric: texte din ultimele 24 de ore, doar in acest browser (nu merg in Drive sau sync)
 // Textele care par sa contina chei API, tokenuri sau parole nu se pastreaza
 function hasSecret(v){
@@ -35,7 +39,7 @@ function histNote(cards){
  if(histOff())return;
  const a=histAll();let ch=false;const now=Date.now();
  for(const t of cards){
-  const st=t._card,v=t.value;if(!v.trim()||v.length>2e5)continue;
+  const st=t._card,v=t.value;if(st.priv)continue;if(!v.trim()||v.length>2e5)continue;
   if(hasSecret(v)){const i=a.findIndex(y=>y.id===st.hid);if(i>=0){a.splice(i,1);ch=true}st.hid='';continue}
   let x=a.find(y=>y.id===st.hid);
   if(x&&x.v===v){if(x.l!==st.lang){x.l=st.lang;ch=true}continue}
@@ -51,7 +55,7 @@ function saveNow(){
  clearTimeout(saveTimer);
  histNote(list.querySelectorAll('textarea'));
  try{
-  const data=[...list.querySelectorAll('textarea')].map(x=>({v:x.value,w:x.style.width||'',h:x.style.height||'',l:x._card.lang,g:x._card.tags,i:x._card.hid}));
+  const data=pubCards().map(x=>({v:safeVal(x),w:x.style.width||'',h:x.style.height||'',l:x._card.lang,g:x._card.tags,i:x._card.hid,s:x._card.okSec?1:0}));
   const prev=loadSaved().map(d=>d.v||'').join('\u0001'),cur=data.map(d=>d.v).join('\u0001');
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(data))}
   catch(e){histWrite(histAll().slice(0,20));localStorage.setItem(SAVE_KEY,JSON.stringify(data))} // memorie plina: textele curente au prioritate
@@ -116,18 +120,36 @@ const tplFields=x=>x.l==='text'?[...new Set([...x.v.matchAll(TPL_RE)].map(m=>m[1
 const tplFill=(x,f)=>x.l==='text'?x.v.replace(TPL_RE,(m,k)=>tplAuto(k)??((f[k]||'').trim()||m)):x.v;
 function makeCard(after,meta){
  const c=document.createElement('div');c.className='card';
- c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="tpl" aria-expanded="false" title="Texte salvate, de pus cu un clic">Sabloane</button><button data-a="clr">Goleste</button><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div>'
+ c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="tpl" aria-expanded="false" title="Texte salvate, de pus cu un clic">Sabloane</button><button data-a="priv" aria-pressed="false" title="Textul nu se salveaza nicaieri si dispare cand inchizi pagina">Privat</button><button data-a="clr">Goleste</button><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div>'
  +'<div class="row bar only-text"><button data-a="diacp" title="Pune diacritice in text sau doar in selectie">Pune diacritice</button><button data-a="diac">Fara diacritice</button><button data-a="fix" title="Arata greselile; nu schimba nimic fara clic">Verifica textul</button><button data-a="ws">Curata spatii</button><button data-a="desc">Curata descrierea</button></div>'
  +'<div class="row bar only-code"><button data-a="find" title="Ctrl+F">Cauta / inlocuieste</button><button data-a="ind" title="Aranjeaza spatiile de la inceputul randurilor">Aranjeaza codul</button><button data-a="prev" aria-pressed="false">Previzualizare</button><button data-a="file" title="Descarca un fisier cu extensia potrivita">Salveaza fisier</button><button data-a="diac">Fara diacritice</button></div>'
+ +'<div class="row note" aria-live="polite" hidden></div>'
  +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review tpl" hidden></div><div class="row review res" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
  +'<div class="row tagrow"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"></div>'
  +'<div class="row foot"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div>';
  const $=q=>c.querySelector(q),t=$('textarea'),cnt=$('.cnt'),msg=$('.msg'),code=$('.code'),rev=$('.res'),tp=$('.tpl'),prev=$('.prev'),sel=$('.lang'),hint=$('.hintcode');
- const st=t._card={lang:'text',tags:[],hid:(meta&&meta.i)||''};
+ const st=t._card={lang:'text',tags:[],hid:(meta&&meta.i)||'',priv:!!(meta&&meta.priv),okSec:!!(meta&&meta.s),safe:meta&&typeof meta.v==='string'?meta.v:''};
  let cm=null,past=[],quiet=false,pt=0;
  const say=(m,ms)=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},ms||1800)};
- const upd=()=>{const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
+ const upd=()=>{secNote();const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
  const drawPrev=()=>{if(prev.hidden)return;clearTimeout(pt);pt=setTimeout(()=>{prev.srcdoc=t.value},300)};
+ const note=$('.note'),pBtn=$('[data-a=priv]');
+ const secNote=()=>{
+  if(t.value.trim())st.had=true;else if(st.had){st.had=false;st.okSec=false} // golit: la urmatoarea cheie intreaba din nou
+  const k=st.priv?'p':!st.okSec&&hasSecret(t.value)?'s':'';
+  if(note.dataset.k===k)return;note.dataset.k=k;note.textContent='';note.hidden=!k;note.classList.toggle('warn',k==='s');
+  if(k==='p')note.append('Privat: nu se salveaza nicaieri. Dispare cand inchizi sau reincarci pagina.');
+  if(k==='s'){
+   const m=(x,f,c)=>{const b=document.createElement('button');b.textContent=x;b.onclick=f;if(c)b.className='best';note.append(b)};
+   note.append('Pare o cheie sau o parola. Textul nou nu se salveaza pana alegi: ');
+   m('Fa-l Privat',()=>setPriv(true),1);m('Salveaza totusi',()=>{st.okSec=true;secNote();saveNow()});
+  }
+ };
+ const setPriv=on=>{
+  st.priv=on;c.classList.toggle('is-priv',on);pBtn.setAttribute('aria-pressed',String(on));
+  if(on){const v=t.value;histWrite(histAll().filter(x=>x.id!==st.hid&&x.v!==v));st.hid='';st.safe='';st.okSec=false}
+  secNote();if(on!==null)saveNow();if(on)driveWrite(true);
+ };
  const closeRev=()=>{rev.hidden=true;rev.textContent=''};
  const setVal=v=>{ // schimbare facuta din buton: se poate anula cu Inapoi
   if(v===t.value)return false;
@@ -219,6 +241,7 @@ function makeCard(after,meta){
   const sv=()=>{
    const n=nm.value.trim();if(!n){nm.focus();say('Scrie un nume');return}
    if(!t.value.trim()){say('Editorul e gol');return}
+   if(st.priv){say('Editor privat: nu se salveaza ca sablon',4000);return}
    const had=all.some(z=>z.n.toLowerCase()===n.toLowerCase());
    if(had&&sb.dataset.sure!==n){sb.dataset.sure=n;sb.textContent='Exista deja - inlocuiesc?';return}
    const ok=tplSave(tplAdd(tplAll(),{n,v:t.value,l:st.lang}));drawTpl();say(ok?(had?'Sablon actualizat':'Sablon salvat'):'Nu s-a putut salva',3000);
@@ -278,6 +301,7 @@ function makeCard(after,meta){
   }
   else if(a==='ws'){setVal(t.value.split('\n').map(l=>l.replace(/[ \t]+$/,'').replace(/ {2,}/g,' ')).join('\n').replace(/\n{3,}/g,'\n\n').trim());say('Spatii curatate')}
   else if(a==='desc'){const s=t.selectionStart,f=t.selectionEnd,x=s!==f;setVal(x?t.value.slice(0,s)+clean(t.value.slice(s,f))+t.value.slice(f):clean(t.value));say(x?'Selectia curatata':'Descrieri curatate')}
+  else if(a==='priv')setPriv(!st.priv);
   else if(a==='find'){if(cm)cm.find()}
   else if(a==='ind'){if(cm){
    if(st.lang==='json'){try{setVal(JSON.stringify(JSON.parse(t.value),null,2));say('Aranjat')}catch(x){say('JSON gresit: '+String(x.message).slice(0,80),6000)}}
@@ -287,7 +311,7 @@ function makeCard(after,meta){
    const u=URL.createObjectURL(new Blob([t.value],{type:'text/plain;charset=utf-8'})),l=document.createElement('a');
    l.href=u;l.download=(st.lang==='docker'?'Dockerfile':'cod.'+(({bash:'sh',ini:'ini',jinja:'twig',objc:'m',scala:'scala',groovy:'groovy',haskell:'hs',pascal:'pas'})[st.lang]||Object.keys(EXT).find(k=>EXT[k]===st.lang)||'txt'));document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);say('Descarcat: '+l.download)}
   else if(a==='clr'){setVal('');(cm||t).focus();say('Golit')}
-  else if(a==='dup'){const n=makeCard(c,{l:st.lang});n.querySelector('textarea').focus()}
+  else if(a==='dup'){const n=makeCard(c,{l:st.lang,priv:st.priv});n.querySelector('textarea').focus()}
   else if(a==='del'){if(list.children.length>1){histNote([t]);if(cm)cm.destroy();c.remove();drawFilter()}else{setVal('');say('Ultimul editor ramane, golit')}}
   if(a!=='copy')saveNow();
  });
@@ -308,6 +332,7 @@ function makeCard(after,meta){
  if(after)after.after(c);else list.appendChild(c);
  st.setTags(meta&&meta.g);
  if(meta&&meta.l&&meta.l!=='text')setLang(meta.l);
+ if(st.priv){c.classList.add('is-priv');pBtn.setAttribute('aria-pressed','true')}
  upd();return c;
 }
 // Panoul Istoric
@@ -331,10 +356,10 @@ function drawHist(q){
    const full=el('pre',{hidden:true,textContent:x.v});
    const c=el('button',{className:'ctx',title:'Arata tot textul',onclick:()=>{full.hidden=!full.hidden;c.setAttribute('aria-expanded',String(!full.hidden))}},el('b',{textContent:p2(d.getHours())+':'+p2(d.getMinutes())}),(x.l&&x.l!=='text'?' ['+(LANGS[x.l]||x.l)+']':'')+' '+x.v.trim().replace(/\s+/g,' ').slice(0,90));
    const back=el('button',{className:'best',textContent:'Pune inapoi',onclick:()=>{
-    let t=[...list.querySelectorAll('textarea')].find(z=>!z.value.trim());
+    let t=[...list.querySelectorAll('textarea')].find(z=>!z.value.trim()&&!z._card.priv);
     if(!t)t=makeCard().querySelector('textarea');
     filterTag='';document.getElementById('q').value='';
-    t.value=x.v;t._card.hid=x.id;t.dispatchEvent(new Event('input'));t._card.setLang(x.l||'text');saveNow();drawFilter();
+    t.value=x.v;t._card.priv||(t._card.hid=x.id);t.dispatchEvent(new Event('input'));t._card.setLang(x.l||'text');saveNow();drawFilter();
     fill();msg.textContent='Pus inapoi in editor';t.closest('.card').scrollIntoView({block:'nearest'});
    }});
    const cp=el('button',{textContent:'Copiaza',onclick:async()=>{try{await navigator.clipboard.writeText(x.v);cp.textContent='Copiat'}catch(e){cp.textContent='Nu s-a putut'}setTimeout(()=>{cp.textContent='Copiaza'},1500)}});
@@ -431,7 +456,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch
 
 // Descarca: toate editoarele cu text, intr-un fisier .txt (copie pentru Drive / repo privat)
 document.getElementById('dl').addEventListener('click',()=>{
- const parts=[...list.querySelectorAll('textarea')].map(x=>x.value).filter(v=>v.trim());
+ const parts=pubCards().map(x=>x.value).filter(v=>v.trim());
  const btn=document.getElementById('dl');
  if(!parts.length){btn.textContent='Nimic de descarcat';setTimeout(()=>{btn.textContent='Descarca'},1800);return}
  const txt=parts.join('\n\n----------\n\n')+'\n';
@@ -454,12 +479,12 @@ function idb(mode,fn){return new Promise((res,rej)=>{try{
   tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}};
 }catch(e){rej(e)}})}
 function drvMsg(m,bad){drvSt.textContent=m;drvSt.className='stat'+(bad?' bad':'')}
-function drvText(){const p=[...list.querySelectorAll('textarea')].map(x=>x.value).filter(v=>v.trim());return p.length?p.join('\n--\n')+'\n':''}
+function drvText(){const p=pubCards().map(safeVal).filter(v=>v.trim());return p.length?p.join('\n--\n')+'\n':''}
 var needPick=false;
-function driveWrite(){
+function driveWrite(force){
  if(!dirH)return;
  const txt=drvText();
- if(!txt||txt===dwLast)return; // editoare goale: nu suprascriu fisierul cu gol
+ if((!txt&&force!==true)||txt===dwLast)return; // editoare goale: nu suprascriu fisierul cu gol
  dwQ=dwQ.then(async()=>{
   try{
    if(dirH.queryPermission&&await dirH.queryPermission({mode:'readwrite'})!=='granted'){drvBtn.textContent='Reconecteaza Drive';drvMsg('Folder: '+dirH.name+' - apasa Reconecteaza');return}
@@ -515,7 +540,7 @@ function syncSoon(){
 }
 async function doPush(keep){
  try{
-  const cards=[...list.querySelectorAll('textarea')].map(x=>({v:x.value}));
+  const cards=pubCards().map(x=>({v:safeVal(x)}));if(!cards.length)cards.push({v:''});
   const r=await syncPost({action:'put',ts:localTs()||Date.now(),cards},keep);
   if(r.ok)syncMsg('Sync OK la '+hhmm());
   else syncMsg(r.err==='key'?'Cheie gresita':'Eroare sync: '+String(r.err).slice(0,60),true);
@@ -525,16 +550,18 @@ function syncApply(d){
  syncApplying=true;
  try{
   const old=loadSaved(),cards=Array.isArray(d.cards)&&d.cards.length?d.cards:[{v:''}];
+  const priv=[...list.children].filter(c=>c.querySelector('textarea')._card.priv);
   list.textContent='';
   // limbajul si etichetele raman pe dispozitiv: se regasesc dupa text, apoi dupa pozitie
   const taken=new Set(),pick=cards.map(c=>{const n=old.findIndex((o,j)=>!taken.has(j)&&o.v===c.v);if(n>=0)taken.add(n);return n});
   cards.forEach((c,i)=>{
    const n=pick[i]>=0?pick[i]:(old[i]&&!taken.has(i)?i:-1);if(n>=0)taken.add(n);const o=old[n];
    const t=makeCard(null,o).querySelector('textarea');
-   t.value=typeof c.v==='string'?c.v:'';
+   t.value=typeof c.v==='string'?c.v:'';t._card.safe=t.value;
    if(o){if(/^\d+(\.\d+)?px$/.test(o.w))t.style.width=o.w;if(/^\d+(\.\d+)?px$/.test(o.h))t.style.height=o.h}
    t.dispatchEvent(new Event('input'));
   });
+  priv.forEach(c=>list.append(c)); // editoarele private raman pe ecran
   saveNow();
   store.set('er_ts',String(d.ts));
  }finally{syncApplying=false}
