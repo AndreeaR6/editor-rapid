@@ -68,6 +68,12 @@ button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);co
 .fields{display:flex;flex-wrap:wrap;gap:4px;width:100%;margin-top:4px}
 .tplin{font:inherit;font-size:12px;height:26px;flex:1 1 140px;min-width:0;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
 .tplin:focus{outline:2px solid var(--focus);outline-offset:1px}
+#hist{max-width:520px;margin:0 0 10px;background:var(--panel)}
+#hist .tplin{width:100%;margin:6px 0}
+.histlist{max-height:340px;overflow:auto}
+.histday{margin-top:6px;font-size:11px;font-weight:700;color:var(--accent)}
+#hist pre{width:100%;max-height:200px;overflow:auto;margin:4px 0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:12px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.ctx[aria-expanded=true]{background:none;color:var(--ink)}
 .tplhint{width:100%;font-size:11px;color:var(--muted)}
 button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (pointer:coarse){.tplin{height:34px;font-size:16px}button,select.lang,.btn{height:34px;padding:0 10px;font-size:13px}.tagin{height:30px;font-size:16px;width:120px}textarea{font-size:16px}.chip,.chip button{height:28px}}
@@ -77,7 +83,8 @@ button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);c
 <link rel="icon" href="icon-192.png">
 </head>
 <body>
-<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><input id="q" type="search" placeholder="Cauta in editoare" aria-label="Cauta in toate editoarele"> <button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <span id="drvst" class="stat"></span> <button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button> <button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button> <span id="syncbox"></span> <span id="syncst" class="stat"></span></span>
+<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><input id="q" type="search" placeholder="Cauta in editoare" aria-label="Cauta in toate editoarele"> <button id="histbtn" type="button" aria-expanded="false" title="Texte din ultimele 7 zile">Istoric</button> <button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <span id="drvst" class="stat"></span> <button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button> <button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button> <span id="syncbox"></span> <span id="syncst" class="stat"></span></span>
+<section id="hist" class="review" aria-label="Istoric" hidden></section>
 <div id="filter" role="group" aria-label="Filtru dupa etichete" hidden></div>
 <datalist id="taglist"></datalist>
 <div id="list"></div>
