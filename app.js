@@ -2,10 +2,24 @@ const list=document.getElementById('list');
 // Auto-save: textele si dimensiunile editoarelor se pastreaza doar in acest browser (localStorage)
 const SAVE_KEY='er_cards';
 let saveTimer=0;
-// Istoric: texte din ultimele 7 zile, doar in acest browser (nu merg in Drive sau sync)
-const HIST_DAYS=7,HIST_MAX=200,HIST_CHARS=1e6;
+// Istoric: texte din ultimele 24 de ore, doar in acest browser (nu merg in Drive sau sync)
+// Textele care par sa contina chei API, tokenuri sau parole nu se pastreaza
+function hasSecret(v){
+ if(/-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bAKIA[A-Z0-9]{12,}|\bAIza[\w-]{20,}|\bxox[a-z]-[\w-]{10,}|\beyJ[\w-]{8,}\.[\w-]{8,}/.test(v))return true;
+ if(/\b(parol[aăe]\w*|pass(word|wd|es)?|pwd|pin|(api|secret|access|private|auth)[ _-]?key|apikey|chei[ea]( api)?|client[ _-]?secret|secret|token(ul)?|bearer|authorization)\b["'\]]*\s*(este|e|is)?\s*(=>|[:=]|-(?=\s))\s*["']?[^\s"']{4,}/i.test(v))return true;
+ if(/\b(parola|password|pass|pwd|bearer|api[ _-]?key|token)\s+(este\s+|e\s+)?["']?(?=\S*\d)[^\s"']{6,}/i.test(v))return true;
+ return v.replace(/https?:\/\/[^\s?#]+/g,' ').split(/[\s"'<>,;()=&?]+/).some(w=>{
+  if(w.includes('@')&&/@[\w-]+\.\w/.test(w))return false;
+  if(/^[\w+\/.-]{20,}$/.test(w)&&/\d/.test(w)&&/[a-z]/i.test(w)&&(w.match(/\d/g).length>=4))return true;
+  return w.length>=8&&/[a-z]/.test(w)&&/[A-Z]/.test(w)&&/\d/.test(w)&&/[!@#$%^*+~]/.test(w);
+ });
+}
+function histOff(){try{return localStorage.getItem('er_histoff')==='1'}catch(e){return false}}
+const HIST_DAYS=1,HIST_MAX=200,HIST_CHARS=1e6;
 function histAll(){try{const d=JSON.parse(localStorage.getItem('er_hist')||'[]'),m=Date.now()-HIST_DAYS*864e5;return Array.isArray(d)?d.filter(x=>x&&typeof x.v==='string'&&x.t>m):[]}catch(e){return []}}
 function histWrite(a){
+ if(histOff())a=[];
+ a=a.filter(x=>!hasSecret(x.v));
  a.sort((x,y)=>y.t-x.t);let n=0;a=a.slice(0,HIST_MAX).filter(x=>(n+=x.v.length)<=HIST_CHARS);
  for(;;){try{localStorage.setItem('er_hist',JSON.stringify(a));return}catch(e){if(!a.length)return;a=a.slice(0,a.length>>1)}}
 }
@@ -18,9 +32,11 @@ function histSame(a,b){
  return p+q>=a.length*.5;
 }
 function histNote(cards){
+ if(histOff())return;
  const a=histAll();let ch=false;const now=Date.now();
  for(const t of cards){
   const st=t._card,v=t.value;if(!v.trim()||v.length>2e5)continue;
+  if(hasSecret(v)){const i=a.findIndex(y=>y.id===st.hid);if(i>=0){a.splice(i,1);ch=true}st.hid='';continue}
   let x=a.find(y=>y.id===st.hid);
   if(x&&x.v===v){if(x.l!==st.lang){x.l=st.lang;ch=true}continue}
   const same=a.find(y=>y.v===v);
@@ -307,7 +323,7 @@ function drawHist(q){
  const f=el('input',{type:'search',className:'tplin',placeholder:'Cauta in istoric',value:q||'',oninput:()=>fill()});f.setAttribute('aria-label','Cauta in istoric');
  const fill=()=>{
   const all=get(),k=nrm(f.value.trim()),a=all.filter(x=>nrm(x.v).includes(k));let day='';
-  n.textContent='Istoric: '+all.length;l.textContent='';wipe.hidden=!all.length;
+  n.textContent=histOff()?'Istoric oprit':'Istoric: '+all.length;l.textContent='';wipe.hidden=!all.length;
   for(const x of a){
    const d=new Date(x.t),y=new Date();y.setDate(y.getDate()-1);
    const g=d.toDateString()===new Date().toDateString()?'Azi':d.toDateString()===y.toDateString()?'Ieri':p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear();
@@ -325,10 +341,15 @@ function drawHist(q){
    const del=el('button',{textContent:'Sterge',onclick:()=>sure(del,()=>{histWrite(histAll().filter(z=>z.id!==x.id));fill()})});
    l.append(el('div',{className:'rev'},c,back,cp,del,full));
   }
-  if(!a.length)l.append(el('div',{className:'rev',textContent:all.length?'Nimic gasit':'Inca nu e nimic. Textele golite, sterse sau inlocuite apar aici.'}));
+  if(!a.length)l.append(el('div',{className:'rev',textContent:all.length?'Nimic gasit':histOff()?'Nu se pastreaza nimic dupa golire.':'Inca nu e nimic. Textele golite, sterse sau inlocuite apar aici.'}));
  };
  const wipe=el('button',{textContent:'Sterge tot',onclick:()=>sure(wipe,()=>{const ids=new Set(get().map(x=>x.id));histWrite(histAll().filter(z=>!ids.has(z.id)));drawHist()})});
- box.append(el('div',{className:'revhead'},n,msg,wipe,el('button',{textContent:'Inchide',onclick:closeHist})),f,l,el('div',{className:'tplhint',textContent:'Se pastreaza '+HIST_DAYS+' zile, doar in acest browser.'}));
+ const tog=el('button',{textContent:histOff()?'Porneste istoricul':'Opreste istoricul',onclick:()=>{
+  if(histOff()){store.set('er_histoff','');drawHist();return}
+  if(!tog.dataset.sure){tog.dataset.sure='1';tog.textContent='Opresc si sterg tot?';return}
+  store.set('er_histoff','1');histWrite([]);drawHist();
+ }});
+ box.append(el('div',{className:'revhead'},n,msg,tog,wipe,el('button',{textContent:'Inchide',onclick:closeHist})),f,l,el('div',{className:'tplhint',textContent:'Se pastreaza 24 de ore, doar in acest browser. Textele care par chei sau parole nu intra aici.'}));
  fill();
 }
 function closeHist(){const b=document.getElementById('hist');b.hidden=true;b.textContent='';document.getElementById('histbtn').setAttribute('aria-expanded','false')}
@@ -344,6 +365,8 @@ function drawFilter(){
  const nrm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=nrm(document.getElementById('q').value.trim());
  for(const c of list.children){const x=c.querySelector('textarea');c.hidden=(!!filterTag&&!x._card.tags.includes(filterTag))||(!!q&&!nrm(x.value+' #'+x._card.tags.join(' #')).includes(q))}
 }
+// ce a trecut de 24 de ore se sterge efectiv, nu doar se ascunde
+histWrite(histAll());setInterval(()=>histWrite(histAll()),6e5);
 const saved=loadSaved();
 if(saved.length){
  saved.forEach(d=>{const t=makeCard(null,d).querySelector('textarea');t.value=typeof d.v==='string'?d.v:'';if(/^\d+(\.\d+)?px$/.test(d.w))t.style.width=d.w;if(/^\d+(\.\d+)?px$/.test(d.h))t.style.height=d.h;t.dispatchEvent(new Event('input'))});
