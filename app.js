@@ -120,9 +120,11 @@ const tplFields=x=>x.l==='text'?[...new Set([...x.v.matchAll(TPL_RE)].map(m=>m[1
 const tplFill=(x,f)=>x.l==='text'?x.v.replace(TPL_RE,(m,k)=>tplAuto(k)??((f[k]||'').trim()||m)):x.v;
 function makeCard(after,meta){
  const c=document.createElement('div');c.className='card';
- c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="tpl" aria-expanded="false" title="Texte salvate, de pus cu un clic">Sabloane</button><button data-a="priv" aria-pressed="false" title="Textul nu se salveaza nicaieri si dispare cand inchizi pagina">Privat</button><button data-a="clr">Goleste</button><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div>'
+ c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="tpl" aria-expanded="false" title="Texte salvate, de pus cu un clic">Sabloane</button><button data-a="priv" aria-pressed="false" title="Textul nu se salveaza nicaieri si dispare cand inchizi pagina">Privat</button><button data-a="clr">Goleste</button><button data-a="more" aria-expanded="false" title="Mai multe butoane">Mai mult</button></div>'
+ +'<div class="row more" hidden>'
  +'<div class="row bar only-text"><button data-a="diacp" title="Pune diacritice in text sau doar in selectie">Pune diacritice</button><button data-a="diac">Fara diacritice</button><button data-a="fix" title="Arata greselile; nu schimba nimic fara clic">Verifica textul</button><button data-a="ws">Curata spatii</button><button data-a="desc">Curata descrierea</button></div>'
  +'<div class="row bar only-code"><button data-a="find" title="Ctrl+F">Cauta / inlocuieste</button><button data-a="ind" title="Aranjeaza spatiile de la inceputul randurilor">Aranjeaza codul</button><button data-a="prev" aria-pressed="false">Previzualizare</button><button data-a="file" title="Descarca un fisier cu extensia potrivita">Salveaza fisier</button><button data-a="diac">Fara diacritice</button></div>'
+ +'<div class="row bar"><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div></div>'
  +'<div class="row note" aria-live="polite" hidden></div>'
  +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review tpl" hidden></div><div class="row review res" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
  +'<div class="row tagrow"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"></div>'
@@ -282,7 +284,7 @@ function makeCard(after,meta){
  const area=()=>{const s=t.selectionStart,e=t.selectionEnd;return s!==e?[s,e]:[0,t.value.length]};
  c.addEventListener('click',async e=>{
   const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
-  if(a!=='diacp'&&a!=='fix'&&a!=='copy')closeRev();
+  if(!/^(diacp|fix|copy|more)$/.test(a))closeRev();
   if(a==='copy'){if(!t.value){say('Nimic de copiat');return}
    try{await navigator.clipboard.writeText(t.value);say('Copiat')}
    catch(x){const h=t.hidden;t.hidden=false;t.select();let ok=false;try{ok=document.execCommand('copy')}catch(y){}t.hidden=h;say(ok?'Copiat':'Nu s-a putut copia')}}
@@ -301,6 +303,7 @@ function makeCard(after,meta){
   }
   else if(a==='ws'){setVal(t.value.split('\n').map(l=>l.replace(/[ \t]+$/,'').replace(/ {2,}/g,' ')).join('\n').replace(/\n{3,}/g,'\n\n').trim());say('Spatii curatate')}
   else if(a==='desc'){const s=t.selectionStart,f=t.selectionEnd,x=s!==f;setVal(x?t.value.slice(0,s)+clean(t.value.slice(s,f))+t.value.slice(f):clean(t.value));say(x?'Selectia curatata':'Descrieri curatate')}
+  else if(a==='more'){const m=$('.more');m.hidden=!m.hidden;e.target.setAttribute('aria-expanded',String(!m.hidden));return}
   else if(a==='priv')setPriv(!st.priv);
   else if(a==='find'){if(cm)cm.find()}
   else if(a==='ind'){if(cm){
@@ -575,7 +578,10 @@ function idb(mode,fn){return new Promise((res,rej)=>{try{
  r.onsuccess=()=>{const db=r.result,tx=db.transaction('h',mode),q=fn(tx.objectStore('h'));
   tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}};
 }catch(e){rej(e)}})}
-function drvMsg(m,bad){drvSt.textContent=m;drvSt.className='stat'+(bad?' bad':'')}
+// meniul de sus: se deschide singur doar cand folderul Drive cere o apasare
+function moreTools(on){const m=document.getElementById('moretools');m.hidden=!on;document.getElementById('morebtn').setAttribute('aria-expanded',String(on))}
+document.getElementById('morebtn').addEventListener('click',()=>moreTools(document.getElementById('moretools').hidden));
+function drvMsg(m,bad){if(bad||m.includes('Reconecteaza'))moreTools(true);drvSt.textContent=m;drvSt.className='stat'+(bad?' bad':'')}
 function drvText(){const p=pubCards().map(safeVal).filter(v=>v.trim());return p.length?p.join('\n--\n')+'\n':''}
 var needPick=false;
 function driveWrite(force){
@@ -664,7 +670,7 @@ function syncApply(d){
  }finally{syncApplying=false}
 }
 async function syncCheck(){
- if(!syncKey()){syncMsg('Sync: introdu cheia (butonul Cheie)',true);return}
+ if(!syncKey()){syncMsg('Sync: introdu cheia (Mai mult > Cheie)',true);return}
  if(syncBusy)return;
  syncBusy=true;
  try{
