@@ -118,22 +118,31 @@ function tplAuto(k){
 }
 const tplFields=x=>x.l==='text'?[...new Set([...x.v.matchAll(TPL_RE)].map(m=>m[1]))].filter(k=>tplAuto(k)===null):[];
 const tplFill=(x,f)=>x.l==='text'?x.v.replace(TPL_RE,(m,k)=>tplAuto(k)??((f[k]||'').trim()||m)):x.v;
+// meniuri: unul singur deschis; se inchide la alegere, la clic in afara sau cu Esc
+function closeMenus(){document.querySelectorAll('.menu:not([hidden])').forEach(m=>{m.hidden=true;if(m._btn)m._btn.setAttribute('aria-expanded','false')})}
+function openMenu(m,b){
+ m._btn=b;m.hidden=false;b.setAttribute('aria-expanded','true');m.style.left='0';
+ const p=m.offsetParent.getBoundingClientRect(),r=b.getBoundingClientRect(),w=m.offsetWidth;
+ m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-16))-p.left-1+'px';m.style.top=r.bottom-p.top+4+'px';
+ m.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,[data-a=more],#morebtn'))closeMenus()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=document.querySelector('.menu:not([hidden])');if(m){closeMenus();m._btn.focus()}});
 function makeCard(after,meta){
  const c=document.createElement('div');c.className='card';
- c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="tpl" aria-expanded="false" title="Texte salvate, de pus cu un clic">Sabloane</button><button data-a="priv" aria-pressed="false" title="Textul nu se salveaza nicaieri si dispare cand inchizi pagina">Privat</button><button data-a="clr">Goleste</button><button data-a="more" aria-expanded="false" title="Mai multe butoane">Mai mult</button></div>'
- +'<div class="row more" hidden>'
+ c.innerHTML='<div class="row head"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="clr">Goleste</button><button data-a="more" aria-expanded="false" title="Sabloane, Privat si unelte">Mai mult</button></div>'
+ +'<div class="menu more" hidden><div class="row"><button data-a="tpl" aria-expanded="false" title="Texte salvate, de pus cu un clic">Sabloane</button><button data-a="priv" aria-pressed="false" title="Textul nu se salveaza nicaieri si dispare cand inchizi pagina">Privat</button></div><hr>'
  +'<div class="row bar only-text"><button data-a="diacp" title="Pune diacritice in text sau doar in selectie">Pune diacritice</button><button data-a="diac">Fara diacritice</button><button data-a="fix" title="Arata greselile; nu schimba nimic fara clic">Verifica textul</button><button data-a="ws">Curata spatii</button><button data-a="desc">Curata descrierea</button></div>'
  +'<div class="row bar only-code"><button data-a="find" title="Ctrl+F">Cauta / inlocuieste</button><button data-a="ind" title="Aranjeaza spatiile de la inceputul randurilor">Aranjeaza codul</button><button data-a="prev" aria-pressed="false">Previzualizare</button><button data-a="file" title="Descarca un fisier cu extensia potrivita">Salveaza fisier</button><button data-a="diac">Fara diacritice</button></div>'
- +'<div class="row bar"><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div></div>'
+ +'<hr><div class="row"><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div></div>'
  +'<div class="row note" aria-live="polite" hidden></div>'
  +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review tpl" hidden></div><div class="row review res" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
- +'<div class="row tagrow"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"></div>'
- +'<div class="row foot"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div><span class="size" title="Trage pentru a mari sau micsora"></span>';
+ +'<div class="row tagrow foot"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div><span class="size" title="Trage pentru a mari sau micsora"></span>';
  const $=q=>c.querySelector(q),t=$('textarea'),cnt=$('.cnt'),msg=$('.msg'),code=$('.code'),rev=$('.res'),tp=$('.tpl'),prev=$('.prev'),sel=$('.lang'),hint=$('.hintcode');
  const st=t._card={lang:'text',tags:[],hid:(meta&&meta.i)||'',priv:!!(meta&&meta.priv),okSec:!!(meta&&meta.s),safe:meta&&typeof meta.v==='string'?meta.v:''};
  let cm=null,past=[],quiet=false,pt=0;
  const say=(m,ms)=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},ms||1800)};
- const upd=()=>{secNote();cmpSoon();const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
+ const upd=()=>{secNote();cmpSoon();const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=!v?'':v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
  const drawPrev=()=>{if(prev.hidden)return;clearTimeout(pt);pt=setTimeout(()=>{prev.srcdoc=t.value},300)};
  const note=$('.note'),pBtn=$('[data-a=priv]');
  const secNote=()=>{
@@ -285,6 +294,7 @@ function makeCard(after,meta){
  c.addEventListener('click',async e=>{
   const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
   if(!/^(diacp|fix|copy|more)$/.test(a))closeRev();
+  if(e.target.closest('.menu'))closeMenus();
   if(a==='copy'){if(!t.value){say('Nimic de copiat');return}
    try{await navigator.clipboard.writeText(t.value);say('Copiat')}
    catch(x){const h=t.hidden;t.hidden=false;t.select();let ok=false;try{ok=document.execCommand('copy')}catch(y){}t.hidden=h;say(ok?'Copiat':'Nu s-a putut copia')}}
@@ -303,7 +313,7 @@ function makeCard(after,meta){
   }
   else if(a==='ws'){setVal(t.value.split('\n').map(l=>l.replace(/[ \t]+$/,'').replace(/ {2,}/g,' ')).join('\n').replace(/\n{3,}/g,'\n\n').trim());say('Spatii curatate')}
   else if(a==='desc'){const s=t.selectionStart,f=t.selectionEnd,x=s!==f;setVal(x?t.value.slice(0,s)+clean(t.value.slice(s,f))+t.value.slice(f):clean(t.value));say(x?'Selectia curatata':'Descrieri curatate')}
-  else if(a==='more'){const m=$('.more');m.hidden=!m.hidden;e.target.setAttribute('aria-expanded',String(!m.hidden));return}
+  else if(a==='more'){const m=$('.more'),on=m.hidden;closeMenus();if(on)openMenu(m,e.target);return}
   else if(a==='priv')setPriv(!st.priv);
   else if(a==='find'){if(cm)cm.find()}
   else if(a==='ind'){if(cm){
@@ -586,10 +596,10 @@ function idb(mode,fn){return new Promise((res,rej)=>{try{
  r.onsuccess=()=>{const db=r.result,tx=db.transaction('h',mode),q=fn(tx.objectStore('h'));
   tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}};
 }catch(e){rej(e)}})}
-// meniul de sus: se deschide singur doar cand folderul Drive cere o apasare
-function moreTools(on){const m=document.getElementById('moretools');m.hidden=!on;document.getElementById('morebtn').setAttribute('aria-expanded',String(on))}
-document.getElementById('morebtn').addEventListener('click',()=>moreTools(document.getElementById('moretools').hidden));
-function drvMsg(m,bad){if(bad||m.includes('Reconecteaza'))moreTools(true);drvSt.textContent=m;drvSt.className='stat'+(bad?' bad':'')}
+// punctul de pe Meniu apare cand folderul Drive cere o apasare
+document.getElementById('morebtn').addEventListener('click',e=>{const m=document.getElementById('moretools'),on=m.hidden;closeMenus();if(on)openMenu(m,e.currentTarget)});
+document.getElementById('moretools').addEventListener('click',e=>{if(e.target.closest('button'))closeMenus()});
+function drvMsg(m,bad){document.getElementById('morebtn').classList.toggle('dot',!!bad||m.includes('Reconecteaza'));drvSt.textContent=m;drvSt.className='stat'+(bad?' bad':'')}
 function drvText(){const p=pubCards().map(safeVal).filter(v=>v.trim());return p.length?p.join('\n--\n')+'\n':''}
 var needPick=false;
 function driveWrite(force){
@@ -598,7 +608,7 @@ function driveWrite(force){
  if((!txt&&force!==true)||txt===dwLast)return; // editoare goale: nu suprascriu fisierul cu gol
  dwQ=dwQ.then(async()=>{
   try{
-   if(dirH.queryPermission&&await dirH.queryPermission({mode:'readwrite'})!=='granted'){drvBtn.textContent='Reconecteaza Drive';drvMsg('Folder: '+dirH.name+' - apasa Reconecteaza');return}
+   if(dirH.queryPermission&&await dirH.queryPermission({mode:'readwrite'})!=='granted'){drvBtn.textContent='Reconecteaza Drive';drvMsg('Folder: '+dirH.name+' - deschide Meniu si apasa Reconecteaza Drive');return}
    const f=await dirH.getFileHandle(DRV_FILE,{create:true}),w=await f.createWritable();
    await w.write(txt);await w.close();dwLast=txt;needPick=false;
    if(drvBtn.textContent!=='Schimba folder')drvBtn.textContent='Schimba folder';
@@ -613,7 +623,7 @@ async function drvInit(){
   if(!h)return;
   dirH=h;
   if(await h.queryPermission({mode:'readwrite'})==='granted'){drvBtn.textContent='Schimba folder';drvMsg('Folder: '+h.name);driveWrite()}
-  else{drvBtn.textContent='Reconecteaza Drive';drvMsg('Folder: '+h.name+' - apasa Reconecteaza')}
+  else{drvBtn.textContent='Reconecteaza Drive';drvMsg('Folder: '+h.name+' - deschide Meniu si apasa Reconecteaza Drive')}
  }catch(e){}
 }
 drvBtn.addEventListener('click',async()=>{

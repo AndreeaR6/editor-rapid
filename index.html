@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Editor rapid</title>
 <style>
-:root{--bg:#f6f5f2;--panel:#ffffff;--ink:#1f2320;--muted:#6b716c;--line:#d9dbd5;--accent:#1f6f5c;--focus:#2f9c82;color-scheme:light}
+:root{--bg:#f1f4f2;--panel:#ffffff;--ink:#1f2320;--muted:#6b716c;--line:#d5dcd8;--accent:#1f6f5c;--focus:#2f9c82;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;line-height:1.5;padding:16px}
 #list{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
@@ -18,7 +18,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple
 button{font:inherit;font-size:11px;font-weight:500;height:26px;padding:0 7px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:hover{background:var(--bg)}
 button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-textarea{display:block;width:340px;height:90px;min-width:150px;max-width:calc(100vw - 56px);min-height:40px;resize:none;padding:6px 8px;border:solid var(--line);border-width:1px 0;border-radius:0;background:var(--panel);color:var(--ink);font-family:ui-monospace,Consolas,Menlo,monospace;font-size:13px;line-height:1.5}
+textarea{display:block;width:370px;height:90px;min-width:150px;max-width:calc(100vw - 56px);min-height:40px;resize:none;padding:6px 8px;border:solid var(--line);border-width:1px 0;border-radius:0;background:var(--panel);color:var(--ink);font-family:ui-monospace,Consolas,Menlo,monospace;font-size:13px;line-height:1.5}
 textarea:focus{outline:0}
 .card:has(textarea:focus),.card:has(.code:focus-within){border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 .size{position:absolute;right:0;bottom:0;width:24px;height:24px;cursor:nwse-resize;touch-action:none;border-radius:0 0 10px 0;background:linear-gradient(135deg,transparent 58%,var(--muted) 58% 63%,transparent 63% 73%,var(--muted) 73% 78%,transparent 78%) center/16px 16px no-repeat}
@@ -84,8 +84,6 @@ button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);co
 .del mark{background:#f5b5ae}.ins mark{background:#a5dbb3}
 .cmpmore{display:block;grid-column:1/-1;width:100%;height:24px;border:0;border-radius:0;background:var(--bg);color:var(--muted)}
 #tools button,#tools input{margin-bottom:4px}
-.more{margin-bottom:6px;padding:6px 8px 2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
-.more .row{margin-bottom:4px}
 .note{align-items:center;margin-bottom:6px;padding:5px 8px;border-radius:6px;background:#e4e8f3;color:#2b3a63;font-size:12px}
 .note.warn{background:#fff1c9;color:#5c4300}
 .is-priv{border:2px dashed #5a6da3}
@@ -98,13 +96,48 @@ button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);co
 .tplhint{width:100%;font-size:11px;color:var(--muted)}
 button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (pointer:coarse){.tplin{height:34px;font-size:16px}button,select.lang,.btn{height:34px;padding:0 10px;font-size:13px}.tagin{height:30px;font-size:16px;width:120px}textarea{font-size:16px}.chip,.chip button{height:28px}}
+/* aspect: putine butoane la vedere, restul in meniuri */
+#top{margin-bottom:12px}
+#tabs{display:flex;gap:18px;padding:0;margin:0 0 12px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
+#tabs button,#tabs button:hover{height:32px;padding:0 2px;margin-bottom:-1px;border-bottom:2px solid transparent;border-radius:0;background:none;font-size:13px}
+#tabs button.on{background:none;color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+#tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0}
+#tools button,#tools input{margin:0}
+#tools>input{flex:0 1 200px;width:auto;min-width:120px;border-radius:8px}
+#morebtn{border-radius:8px}
+#morebtn.dot::after{content:"";width:7px;height:7px;margin-left:6px;border-radius:50%;display:inline-block;background:#b7791f}
+.menuwrap{position:relative}
+.card{border-radius:12px;padding:10px 12px}
+.size{border-radius:0 0 12px 0}
+.head{align-items:center;gap:4px;margin-bottom:8px}
+.head .grip{padding:0 2px;height:30px}
+.head select.lang{height:30px;border-color:transparent;background:var(--bg);color:var(--ink);font-size:12px;border-radius:8px;max-width:112px;margin-right:auto}
+.head select.lang:focus-visible{outline:2px solid var(--focus)}
+.head button{height:30px;padding:0 8px;font-size:12px;border-color:transparent;border-radius:8px}
+.head button:hover{background:var(--bg)}
+.head [data-a=copy],.head [data-a=copy]:hover{background:var(--accent);color:#fff;font-weight:600}
+.head [data-a=copy]:hover{filter:brightness(.92)}
+.head [data-a=more][aria-expanded=true]{background:#e3efeb;color:var(--accent)}
+.head [data-a=undo]:disabled{display:none}
+.menu{position:absolute;z-index:400;top:calc(100% + 4px);left:0;width:190px;margin:0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(31,60,50,.16)}
+.menu .row{display:block;width:auto;min-width:0;margin:0}
+.menu .only-code,.is-code .menu .only-text{display:none}
+.is-code .menu .only-code{display:block}
+.menu button,#tools .menu button{display:block;width:100%;height:30px;padding:0 10px;border:0;border-radius:6px;background:none;font-size:12px;text-align:left}
+.menu button:hover,#tools .menu button:hover{background:var(--bg)}
+.menu button[aria-pressed=true],#tools .menu button[aria-expanded=true]{color:var(--accent);background:#e3efeb;font-weight:600}
+.menu hr{height:1px;margin:5px 4px;border:0;background:var(--line)}
+.menu [data-a=del]{color:#a33}
+.foot .cnt{margin-left:auto}
+@media (pointer:coarse){.head select.lang,.head button{height:36px;font-size:14px}.menu button,#tools .menu button{height:40px;font-size:15px}#tools>input,#morebtn{height:36px;font-size:16px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#f6f5f2">
+<meta name="theme-color" content="#f1f4f2">
 <link rel="icon" href="icon-192.png">
 </head>
 <body>
-<nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav> <span id="tools"><input id="q" type="search" placeholder="Cauta in editoare" aria-label="Cauta in toate editoarele"> <button id="cmpbtn" type="button" aria-expanded="false" title="Arata diferentele dintre doua editoare">Compara</button> <button id="histbtn" type="button" aria-expanded="false" title="Texte din ultimele 24 de ore">Istoric</button> <button id="morebtn" type="button" aria-expanded="false" title="Descarca, Drive, Sync, Cheie">Mai mult</button> <span id="moretools" hidden><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button> <button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button> <button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button> <button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button></span> <span id="drvst" class="stat"></span> <span id="syncbox"></span> <span id="syncst" class="stat"></span></span>
+<header id="top"><nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav>
+<div id="tools"><input id="q" type="search" placeholder="Cauta in editoare" aria-label="Cauta in toate editoarele"><span class="menuwrap"><button id="morebtn" type="button" aria-expanded="false" title="Compara, Istoric, Descarca, Drive, Sync">Meniu</button><div id="moretools" class="menu" hidden><button id="cmpbtn" type="button" aria-expanded="false" title="Arata diferentele dintre doua editoare">Compara</button><button id="histbtn" type="button" aria-expanded="false" title="Texte din ultimele 24 de ore">Istoric</button><hr><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button><button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button><button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button><button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button></div></span><span id="syncbox"></span><span id="syncst" class="stat"></span><span id="drvst" class="stat"></span></div></header>
 <section id="hist" class="review" aria-label="Istoric" hidden></section>
 <section id="cmp" class="review" aria-label="Compara" hidden></section>
 <div id="filter" role="group" aria-label="Filtru dupa etichete" hidden></div>
