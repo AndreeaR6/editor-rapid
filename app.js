@@ -630,6 +630,12 @@ var syncApplying=false,syncBusy=false,syncPending=false,syncTimer=0;
 const syncSt=document.getElementById('syncst');
 function syncMsg(m,bad){syncSt.textContent=m;syncSt.className='stat'+(bad?' bad':'')}
 function syncKey(){return store.get('er_key')}
+const KEY_DAYS=30; // dupa atatea zile apare doar un memento; cheia merge in continuare
+function keyNote(){
+ if(!store.get('er_keyts'))store.set('er_keyts',String(Date.now()));
+ const z=Math.floor((Date.now()-Number(store.get('er_keyts')))/864e5);
+ return z>=KEY_DAYS?'. Cheia are '+z+' de zile, e timpul sa o schimbi':'';
+}
 function localTs(){return Number(store.get('er_ts'))||0}
 function hhmm(){const d=new Date(),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())}
 async function syncPost(body,keep){
@@ -645,7 +651,7 @@ async function doPush(keep){
  try{
   const cards=pubCards().map(x=>({v:safeVal(x)}));if(!cards.length)cards.push({v:''});
   const r=await syncPost({action:'put',ts:localTs()||Date.now(),cards},keep);
-  if(r.ok)syncMsg('Sync OK la '+hhmm());
+  if(r.ok)syncMsg('Sync OK la '+hhmm()+keyNote());
   else syncMsg(r.err==='key'?'Cheie gresita':'Eroare sync: '+String(r.err).slice(0,60),true);
  }catch(e){syncMsg('Sync: fara conexiune',true)}
 }
@@ -678,22 +684,40 @@ async function syncCheck(){
   const r=await syncPost({action:'get'});
   if(!r.ok){syncMsg(r.err==='key'?'Cheie gresita':'Eroare sync: '+String(r.err).slice(0,60),true);return}
   const rt=(r.data&&Number(r.data.ts))||0,lt=localTs();
-  if(rt>lt){syncApply(r.data);syncMsg('Preluat din Drive la '+hhmm())}
+  if(rt>lt){syncApply(r.data);syncMsg('Preluat din Drive la '+hhmm()+keyNote())}
   else if(lt>rt){await doPush(false)}
-  else syncMsg('Sync OK la '+hhmm());
+  else syncMsg('Sync OK la '+hhmm()+keyNote());
  }catch(e){syncMsg('Sync: fara conexiune',true)}
  finally{syncBusy=false}
 }
 function keyUI(){
  const box=document.getElementById('syncbox');
  if(box.firstChild)return;
- const i=document.createElement('input');i.type='password';i.autocomplete='new-password';i.placeholder='cheia (gol = sterge)';i.setAttribute('aria-label','Cheia de sincronizare');
+ const i=document.createElement('input');i.type='password';i.autocomplete='new-password';i.autocapitalize='none';i.spellcheck=false;i.setAttribute('autocorrect','off');i.placeholder='cheia (gol = sterge)';i.setAttribute('aria-label','Cheia de sincronizare');
+ const eye=document.createElement('button');eye.type='button';eye.textContent='Arata';
+ eye.onclick=()=>{const h=i.type==='password';i.type=h?'text':'password';eye.textContent=h?'Ascunde':'Arata';i.focus()};
  const b=document.createElement('button');b.type='button';b.textContent='Salveaza cheia';
- const go=()=>{store.set('er_key',i.value.trim());box.textContent='';if(syncKey())syncCheck();else syncMsg('Cheia a fost stearsa')};
+ // cheia se verifica intai; una gresita nu se salveaza si nu o inlocuieste pe cea buna
+ const go=async()=>{
+  if(b.disabled)return;
+  const k=i.value.replace(/[\u200b-\u200d\u2060\ufeff]/g,'').trim();
+  if(!k){store.set('er_key','');store.set('er_keyts','');box.textContent='';syncMsg('Cheia a fost stearsa');return}
+  b.disabled=true;syncMsg('Verific cheia...');
+  try{
+   const r=await syncPost({key:k,action:'get'});
+   while(syncBusy)await new Promise(f=>setTimeout(f,100));
+   if(!r.ok){syncMsg(r.err==='key'?'Cheie gresita, nu am salvat-o. Apasa Arata si verifica':'Eroare sync: '+String(r.err).slice(0,60),true);return}
+   if(k!==syncKey())store.set('er_keyts',String(Date.now()));
+   store.set('er_key',k);
+   if(syncKey()!==k){syncMsg('Browserul nu poate pastra cheia (fereastra privata?)',true);return}
+   box.textContent='';syncCheck();
+  }catch(e){syncMsg('Fara conexiune, cheia nu a fost salvata',true)}
+  finally{b.disabled=false}
+ };
  b.onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};
- box.append(i,' ',b);i.focus();
+ box.append(i,' ',eye,' ',b);i.focus();
 }
-document.getElementById('sync').addEventListener('click',()=>{if(syncKey())syncCheck();else keyUI()});
+document.getElementById('sync').addEventListener('click',async()=>{if(syncKey())await syncCheck();if(!syncKey()||syncSt.textContent==='Cheie gresita')keyUI()});
 document.getElementById('synckeybtn').addEventListener('click',keyUI);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(syncPending&&syncKey()){clearTimeout(syncTimer);syncPending=false;doPush(true)}}
