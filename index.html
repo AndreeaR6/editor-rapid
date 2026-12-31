@@ -65,7 +65,12 @@ button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);co
 .tagin:focus{outline:2px solid var(--focus)}
 .hintcode{border-color:var(--accent);color:var(--accent)}
 #filter{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}
-@media (pointer:coarse){button,select.lang,.btn{height:34px;padding:0 10px;font-size:13px}.tagin{height:30px;font-size:16px;width:120px}textarea{font-size:16px}.chip,.chip button{height:28px}}
+.fields{display:flex;flex-wrap:wrap;gap:4px;width:100%;margin-top:4px}
+.tplin{font:inherit;font-size:12px;height:26px;flex:1 1 140px;min-width:0;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.tplin:focus{outline:2px solid var(--focus);outline-offset:1px}
+.tplhint{width:100%;font-size:11px;color:var(--muted)}
+button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (pointer:coarse){.tplin{height:34px;font-size:16px}button,select.lang,.btn{height:34px;padding:0 10px;font-size:13px}.tagin{height:30px;font-size:16px;width:120px}textarea{font-size:16px}.chip,.chip button{height:28px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f6f5f2">

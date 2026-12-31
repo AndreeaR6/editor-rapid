@@ -50,15 +50,32 @@ function smsInfo(v){
  const one=uni?70:160,many=uni?67:153;
  return (n<=one?1:Math.ceil(n/many))+' SMS'+(uni?' (cu diacritice/emoji)':'');
 }
+// Sabloane: raman in browser (localStorage); se muta pe alt dispozitiv cu Exporta / Importa
+const TPL_EX=[
+ {n:'Raspuns scurt cu verificare',v:'{salut},\n\nAm verificat in contul dumneavoastra si {ce am gasit}.\n\nMultumim',l:'text'},
+ {n:'Cerere de detalii',v:'{salut},\n\nNe puteti trimite, va rugam, {ce avem nevoie}? Verificam si revenim cu un raspuns.\n\nMultumim',l:'text'},
+ {n:'Invitatie la un apel',v:'{salut},\n\nVa invitam la un apel scurt, {ziua si ora}, ca sa ne uitam impreuna in cont. Va este bine atunci?\n\nMultumim',l:'text'}];
+function tplAll(){try{const d=JSON.parse(localStorage.getItem('er_tpl')||'[]');return Array.isArray(d)?d.filter(x=>x&&typeof x.n==='string'&&typeof x.v==='string'):[]}catch(e){return []}}
+function tplSave(a){try{localStorage.setItem('er_tpl',JSON.stringify(a));return true}catch(e){return false}}
+function tplAdd(a,x){const n=x.n.trim().slice(0,80),y={n,v:x.v,l:LANGS[x.l]?x.l:'text'},i=a.findIndex(z=>z.n.toLowerCase()===n.toLowerCase());if(i>=0)a[i]=y;else a.push(y);return a}
+const TPL_RE=/\{([A-Za-zĂÂÎȘȚăâîșț][\wĂÂÎȘȚăâîșț \-]{0,39})\}/g;
+function tplAuto(k){
+ const d=new Date(),h=d.getHours(),p=n=>String(n).padStart(2,'0');k=k.toLowerCase();
+ if(k==='salut')return h<11?'Buna dimineata':h<18?'Buna ziua':'Buna seara';
+ if(k==='data')return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear();
+ return null;
+}
+const tplFields=x=>x.l==='text'?[...new Set([...x.v.matchAll(TPL_RE)].map(m=>m[1]))].filter(k=>tplAuto(k)===null):[];
+const tplFill=(x,f)=>x.l==='text'?x.v.replace(TPL_RE,(m,k)=>tplAuto(k)??((f[k]||'').trim()||m)):x.v;
 function makeCard(after,meta){
  const c=document.createElement('div');c.className='card';
- c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="clr">Goleste</button><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div>'
+ c.innerHTML='<div class="row bar"><span class="grip" title="Trage pentru a muta editorul">&#8942;&#8942;</span><select class="lang" aria-label="Tipul textului" title="Text sau limbaj de programare">'+Object.entries(LANGS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select><button data-a="copy">Copiaza</button><button data-a="undo" disabled>Inapoi</button><button data-a="tpl" aria-expanded="false" title="Texte salvate, de pus cu un clic">Sabloane</button><button data-a="clr">Goleste</button><button data-a="dup">Duplica editor</button><button data-a="del">Sterge editor</button></div>'
  +'<div class="row bar only-text"><button data-a="diacp" title="Pune diacritice in text sau doar in selectie">Pune diacritice</button><button data-a="diac">Fara diacritice</button><button data-a="fix" title="Arata greselile; nu schimba nimic fara clic">Verifica textul</button><button data-a="ws">Curata spatii</button><button data-a="desc">Curata descrierea</button></div>'
  +'<div class="row bar only-code"><button data-a="find" title="Ctrl+F">Cauta / inlocuieste</button><button data-a="ind" title="Aranjeaza spatiile de la inceputul randurilor">Aranjeaza codul</button><button data-a="prev" aria-pressed="false">Previzualizare</button><button data-a="file" title="Descarca un fisier cu extensia potrivita">Salveaza fisier</button><button data-a="diac">Fara diacritice</button></div>'
- +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
+ +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review tpl" hidden></div><div class="row review res" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
  +'<div class="row tagrow"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"></div>'
  +'<div class="row foot"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div>';
- const $=q=>c.querySelector(q),t=$('textarea'),cnt=$('.cnt'),msg=$('.msg'),code=$('.code'),rev=$('.review'),prev=$('.prev'),sel=$('.lang'),hint=$('.hintcode');
+ const $=q=>c.querySelector(q),t=$('textarea'),cnt=$('.cnt'),msg=$('.msg'),code=$('.code'),rev=$('.res'),tp=$('.tpl'),prev=$('.prev'),sel=$('.lang'),hint=$('.hintcode');
  const st=t._card={lang:'text',tags:[]};
  let cm=null,past=[],quiet=false,pt=0;
  const say=(m,ms)=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},ms||1800)};
@@ -136,6 +153,62 @@ function makeCard(after,meta){
   };
   draw();
  };
+ // sabloane
+ const tBtn=$('[data-a=tpl]'),closeTpl=()=>{tp.hidden=true;tp.textContent='';tBtn.setAttribute('aria-expanded','false')};
+ const el=(k,p,...ch)=>{const e=Object.assign(document.createElement(k),p||{});e.append(...ch);return e};
+ const insertTpl=(x,f)=>{
+  const v=tplFill(x,f),b=t.value;
+  if(!b.trim()&&x.l!==st.lang)setLang(x.l);
+  let a=t.selectionStart,z=t.selectionEnd;if(cm){const m=cm.view.state.selection.main;a=m.from;z=m.to}
+  setVal(b.trim()?b.slice(0,a)+v+b.slice(z):v);closeTpl();closeRev();saveNow();
+  const e=b.trim()?a+v.length:v.length;
+  if(cm){cm.view.dispatch({selection:{anchor:Math.min(e,cm.view.state.doc.length)}});cm.focus()}else{t.focus();t.setSelectionRange(e,e)}
+  say('Pus: '+x.n,3000);
+ };
+ const drawTpl=(q='')=>{
+  tp.textContent='';tp.hidden=false;tBtn.setAttribute('aria-expanded','true');
+  const all=tplAll();
+  const nm=el('input',{className:'tplin',placeholder:'numele sablonului',maxLength:80});nm.setAttribute('aria-label','Numele sablonului');
+  const sv=()=>{
+   const n=nm.value.trim();if(!n){nm.focus();say('Scrie un nume');return}
+   if(!t.value.trim()){say('Editorul e gol');return}
+   const had=all.some(z=>z.n.toLowerCase()===n.toLowerCase());
+   if(had&&sb.dataset.sure!==n){sb.dataset.sure=n;sb.textContent='Exista deja - inlocuiesc?';return}
+   const ok=tplSave(tplAdd(tplAll(),{n,v:t.value,l:st.lang}));drawTpl();say(ok?(had?'Sablon actualizat':'Sablon salvat'):'Nu s-a putut salva',3000);
+  };
+  const sb=el('button',{textContent:'Salveaza textul ca sablon',onclick:sv});
+  nm.oninput=()=>{delete sb.dataset.sure;sb.textContent='Salveaza textul ca sablon'};nm.onkeydown=e=>{if(e.key==='Enter')sv()};
+  tp.append(el('div',{className:'revhead'},el('strong',{textContent:'Sabloane: '+all.length}),el('button',{textContent:'Inchide',onclick:closeTpl})));
+  const l=el('div',{className:'revlist'});
+  const fill=()=>{
+   const nrm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),k=nrm(q.trim());l.textContent='';
+   all.filter(x=>nrm(x.n+' '+x.v).includes(k)).forEach(x=>{
+    const row=el('div',{className:'rev'}),fs=tplFields(x);
+    const go=()=>{
+     if(!fs.length){insertTpl(x,{});return}
+     if(row.querySelector('.fields'))return;
+     const inp=fs.map(f=>{const i=el('input',{className:'tplin',placeholder:f});i.setAttribute('aria-label',f);return i});
+     const done=()=>insertTpl(x,Object.fromEntries(fs.map((f,i)=>[f,inp[i].value])));
+     inp.forEach((i,n)=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp[n+1]?inp[n+1].focus():done()}});
+     row.append(el('div',{className:'fields'},...inp,el('button',{className:'best',textContent:'Pune in text',onclick:done})));inp[0].focus();
+    };
+    const name=el('button',{className:'ctx',title:x.v.slice(0,300),onclick:go},el('b',{textContent:x.n}),(x.l==='text'?'':' ['+(LANGS[x.l]||x.l)+']')+' - '+x.v.replace(/\s+/g,' ').slice(0,70));
+    const del=el('button',{textContent:'Sterge',onclick:()=>{if(!del.dataset.sure){del.dataset.sure='1';del.textContent='Sigur sterg?';return}tplSave(tplAll().filter(z=>z.n!==x.n));drawTpl(q);say('Sablon sters')}});
+    row.append(name,el('button',{className:'best',textContent:'Pune',onclick:go}),del);l.append(row);
+   });
+   if(!l.firstChild)l.append(el('div',{className:'rev',textContent:all.length?'Nimic gasit':'Inca nu ai sabloane. Scrie un text in editor, da-i un nume mai jos si salveaza-l.'}));
+  };
+  if(all.length>5){const f=el('input',{className:'tplin',type:'search',placeholder:'Cauta sablon',value:q,oninput:()=>{q=f.value;fill()}});f.setAttribute('aria-label','Cauta sablon');tp.append(f)}
+  fill();tp.append(l,el('div',{className:'fields'},nm,sb));
+  const pick=el('input',{type:'file',accept:'.json',hidden:true,onchange:async()=>{
+   try{const d=JSON.parse(await pick.files[0].text());const g=d.filter(x=>x&&typeof x.n==='string'&&x.n.trim()&&typeof x.v==='string');if(!g.length)throw 0;
+    const now=tplAll(),names=new Set(now.map(x=>x.n.toLowerCase())),add=g.filter(x=>!names.has(x.n.trim().toLowerCase()));add.forEach(x=>tplAdd(now,x));const ok=tplSave(now);drawTpl();say(ok?add.length+' adaugate, '+(g.length-add.length)+' existau deja':'Nu s-a putut salva',5000)}
+   catch(e){say('Fisierul nu are sabloane',4000)}}});
+  const foot=el('div',{className:'fields'},el('button',{textContent:'Importa',onclick:()=>pick.click()}),pick);
+  if(all.length)foot.prepend(el('button',{textContent:'Exporta',onclick:()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(all,null,1)],{type:'application/json'})),a=el('a',{href:u,download:'sabloane-editor-rapid.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}}));
+  else foot.append(el('button',{textContent:'Pune 3 exemple',onclick:()=>{const a=tplAll();TPL_EX.forEach(x=>tplAdd(a,x));tplSave(a);drawTpl()}}));
+  tp.append(foot,el('div',{className:'tplhint',textContent:'{salut} si {data} se completeaza singure; orice alt {camp} te intreaba.'}));
+ };
  const area=()=>{const s=t.selectionStart,e=t.selectionEnd;return s!==e?[s,e]:[0,t.value.length]};
  c.addEventListener('click',async e=>{
   const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
@@ -143,6 +216,7 @@ function makeCard(after,meta){
   if(a==='copy'){if(!t.value){say('Nimic de copiat');return}
    try{await navigator.clipboard.writeText(t.value);say('Copiat')}
    catch(x){const h=t.hidden;t.hidden=false;t.select();let ok=false;try{ok=document.execCommand('copy')}catch(y){}t.hidden=h;say(ok?'Copiat':'Nu s-a putut copia')}}
+  else if(a==='tpl'){if(tp.hidden)drawTpl();else closeTpl()}
   else if(a==='undo'){if(past.length)put(past.pop());e.target.disabled=!past.length;say('Anulat')}
   else if(a==='diac'){setVal(t.value.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ș|ş/g,'s').replace(/Ș|Ş/g,'S').replace(/ț|ţ/g,'t').replace(/Ț|Ţ/g,'T'));say('Diacritice scoase')}
   else if(a==='diacp'||a==='fix'){
