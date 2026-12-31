@@ -128,7 +128,7 @@ function makeCard(after,meta){
  +'<div class="row note" aria-live="polite" hidden></div>'
  +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review tpl" hidden></div><div class="row review res" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
  +'<div class="row tagrow"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"></div>'
- +'<div class="row foot"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div>';
+ +'<div class="row foot"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div><span class="size" title="Trage pentru a mari sau micsora"></span>';
  const $=q=>c.querySelector(q),t=$('textarea'),cnt=$('.cnt'),msg=$('.msg'),code=$('.code'),rev=$('.res'),tp=$('.tpl'),prev=$('.prev'),sel=$('.lang'),hint=$('.hintcode');
  const st=t._card={lang:'text',tags:[],hid:(meta&&meta.i)||'',priv:!!(meta&&meta.priv),okSec:!!(meta&&meta.s),safe:meta&&typeof meta.v==='string'?meta.v:''};
  let cm=null,past=[],quiet=false,pt=0;
@@ -326,6 +326,14 @@ function makeCard(after,meta){
    if(nxt!==c.nextElementSibling)list.insertBefore(c,nxt||null);
   };
   const up=()=>{c.classList.remove('drag');saveNow();document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+ });
+ // coltul casutei: mareste sau micsoreaza tot editorul
+ $('.size').addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;e.preventDefault();
+  const b=code.hidden?t:code,r=b.getBoundingClientRect(),x=e.clientX,y=e.clientY;
+  const mv=ev=>{b.style.width=Math.round(Math.max(150,Math.min(innerWidth-56,r.width+ev.clientX-x)))+'px';b.style.height=Math.round(Math.max(40,r.height+ev.clientY-y))+'px'};
+  const up=()=>{saveSoon();document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
  });
  if(window.ResizeObserver){
