@@ -55,11 +55,11 @@ function saveNow(){
  clearTimeout(saveTimer);
  histNote(list.querySelectorAll('textarea'));
  try{
-  const data=pubCards().map(x=>({v:safeVal(x),w:x.style.width||'',h:x.style.height||'',l:x._card.lang,g:x._card.tags,i:x._card.hid,s:x._card.okSec?1:0}));
+  const data=pubCards().map(x=>({v:safeVal(x),w:x.style.width||'',h:x.style.height||'',l:x._card.lang,g:x._card.tags,i:x._card.hid,s:x._card.okSec?1:0,f:x._card.f||0}));
   const prev=loadSaved().map(d=>d.v||'').join('\u0001'),cur=data.map(d=>d.v).join('\u0001');
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(data))}
   catch(e){histWrite(histAll().slice(0,20));localStorage.setItem(SAVE_KEY,JSON.stringify(data))} // memorie plina: textele curente au prioritate
-  if(!syncApplying&&prev!==cur&&(prev.replace(/\u0001/g,'').trim()||cur.replace(/\u0001/g,'').trim())){localStorage.setItem('er_ts',String(Date.now()));syncSoon()}
+  if(!syncApplying&&prev!==cur&&(prev.replace(/\u0001/g,'').trim()||cur.replace(/\u0001/g,'').trim())){localStorage.setItem('er_ts',String(Math.max(Date.now(),localTs()+1)));syncSoon()}
  }catch(e){}
  driveWrite();
 }
@@ -139,7 +139,8 @@ function makeCard(after,meta){
  +'<textarea spellcheck="false" placeholder="Scrie sau lipeste textul aici..."></textarea><div class="code" hidden></div><div class="row review tpl" hidden></div><div class="row review res" hidden></div><iframe class="prev" sandbox="allow-scripts" title="Previzualizare" hidden></iframe>'
  +'<div class="row tagrow foot"><span class="chips"></span><input class="tagin" placeholder="+ eticheta" aria-label="Adauga eticheta" maxlength="30" list="taglist"><span class="cnt"></span><button class="hintcode" hidden></button><span class="msg" aria-live="polite"></span></div><span class="size" title="Trage pentru a mari sau micsora"></span>';
  const $=q=>c.querySelector(q),t=$('textarea'),cnt=$('.cnt'),msg=$('.msg'),code=$('.code'),rev=$('.res'),tp=$('.tpl'),prev=$('.prev'),sel=$('.lang'),hint=$('.hintcode');
- const st=t._card={lang:'text',tags:[],hid:(meta&&meta.i)||'',priv:!!(meta&&meta.priv),okSec:!!(meta&&meta.s),safe:meta&&typeof meta.v==='string'?meta.v:''};
+ const st=t._card={lang:'text',tags:[],hid:(meta&&meta.i)||'',priv:!!(meta&&meta.priv),okSec:!!(meta&&meta.s),safe:meta&&typeof meta.v==='string'?meta.v:'',f:meta&&meta.f>0?+meta.f:0};
+ if(st.f)c.style.setProperty('--g',st.f);
  let cm=null,past=[],quiet=false,pt=0;
  const say=(m,ms)=>{msg.textContent=m;setTimeout(()=>{if(msg.textContent===m)msg.textContent=''},ms||1800)};
  const upd=()=>{secNote();cmpSoon();const v=t.value;const w=v.trim()?v.trim().split(/\s+/).length:0;cnt.textContent=!v?'':v.length+' car. · '+w+' cuv. · '+(v?v.split('\n').length:0)+' rd.'+(st.lang==='text'&&v?' · '+smsInfo(v):'')};
@@ -332,7 +333,7 @@ function makeCard(after,meta){
  g.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;e.preventDefault();c.classList.add('drag');
   const mv=ev=>{
-   const nxt=[...list.children].filter(x=>x!==c&&!x.hidden).find(x=>{const r=x.getBoundingClientRect();return ev.clientY<r.top+r.height/2});
+   const nxt=[...list.children].filter(x=>x!==c&&!x.hidden).find(x=>{const r=x.getBoundingClientRect();return isSide()?ev.clientY<r.top||(ev.clientY<r.bottom&&ev.clientX<r.left+r.width/2):ev.clientY<r.top+r.height/2});
    if(nxt!==c.nextElementSibling)list.insertBefore(c,nxt||null);
   };
   const up=()=>{c.classList.remove('drag');saveNow();document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
@@ -342,7 +343,16 @@ function makeCard(after,meta){
  $('.size').addEventListener('pointerdown',e=>{
   if(e.button!==0)return;e.preventDefault();
   const b=code.hidden?t:code,r=b.getBoundingClientRect(),x=e.clientX,y=e.clientY;
-  const mv=ev=>{b.style.width=Math.round(Math.max(150,Math.min(innerWidth-56,r.width+ev.clientX-x)))+'px';b.style.height=Math.round(Math.max(40,r.height+ev.clientY-y))+'px'};
+  // unul langa altul: latimea se imparte cu editoarele de pe acelasi rand
+  const top=c.offsetTop,mates=isSide()?[...list.children].filter(k=>k!==c&&!k.hidden&&k.offsetTop===top):[],cw=c.offsetWidth;
+  const all=cw+mates.reduce((n,k)=>n+k.offsetWidth,0),rest=mates.reduce((n,k)=>n+(k.querySelector('textarea')._card.f||100),0);
+  const mv=ev=>{
+   if(isSide()){
+    b.style.height=Math.round(Math.max(40,r.height+ev.clientY-y))+'px';
+    if(mates.length){const w=Math.max(280,Math.min(all-280*mates.length,cw+ev.clientX-x));st.f=Math.max(1,Math.round(rest*(w-26)/(all-w-26*mates.length)));c.style.setProperty('--g',st.f)}
+    return;
+   }
+   b.style.width=Math.round(Math.max(150,Math.min(innerWidth-56,r.width+ev.clientX-x)))+'px';b.style.height=Math.round(Math.max(40,r.height+ev.clientY-y))+'px'};
   const up=()=>{saveSoon();document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
  });
@@ -356,6 +366,9 @@ function makeCard(after,meta){
  if(st.priv){c.classList.add('is-priv');pBtn.setAttribute('aria-pressed','true')}
  upd();return c;
 }
+// Asezare: unul sub altul sau unul langa altul; alegerea se tine minte pe dispozitiv
+function isSide(){return list.classList.contains('side')}
+function setSide(on){list.classList.toggle('side',on);document.getElementById('sidebtn').setAttribute('aria-pressed',String(on))}
 // Compara: diferente intre doua editoare; doar pe ecran, nu se salveaza nimic
 var cmpA=null,cmpB=null,cmpSide=null,cmpWs=false,cmpTimer=0;
 // intoarce pasi [op,i,j]: 0 = la fel, -1 = doar in a, 1 = doar in b (algoritmul Myers)
@@ -509,6 +522,10 @@ function drawFilter(){
 }
 // ce a trecut de 24 de ore se sterge efectiv, nu doar se ascunde
 histWrite(histAll());setInterval(()=>histWrite(histAll()),6e5);
+document.getElementById('sidebtn').addEventListener('click',()=>{const on=!isSide();try{localStorage.setItem('er_side',on?'1':'')}catch(e){}setSide(on)});
+try{setSide(localStorage.getItem('er_side')==='1')}catch(e){}
+// cere browserului sa nu stearga singur datele cand ramane fara spatiu
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 const saved=loadSaved();
 if(saved.length){
  saved.forEach(d=>{const t=makeCard(null,d).querySelector('textarea');t.value=typeof d.v==='string'?d.v:'';if(/^\d+(\.\d+)?px$/.test(d.w))t.style.width=d.w;if(/^\d+(\.\d+)?px$/.test(d.h))t.style.height=d.h;t.dispatchEvent(new Event('input'))});
@@ -660,18 +677,41 @@ async function syncPost(body,keep){
  const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:syncKey()},body)),keepalive:!!keep});
  return r.json();
 }
+// Ultima stare comuna cu Drive (ora si amprenta textelor): arata daca s-a schimbat ceva si aici, si pe alt dispozitiv
+function vHash(v){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<v.length;i++){const c=v.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return (a>>>0).toString(36)+(b>>>0).toString(36)+v.length}
+function syncMark(k,ts,cards){store.set(k,JSON.stringify({t:ts,h:cards.map(c=>vHash(String(c.v||'')))}))}
+function syncBase(rt){for(const k of['er_pend','er_base']){try{const d=JSON.parse(store.get(k));if(d&&Array.isArray(d.h)&&(k==='er_base'||d.t===rt))return d}catch(e){}}return null}
+function syncCards(){const a=pubCards().map(x=>({v:safeVal(x)}));return a.length?a:[{v:''}]}
 function syncSoon(){
  if(!syncKey())return;
- clearTimeout(syncTimer);syncPending=true;
- syncTimer=setTimeout(()=>{syncPending=false;if(syncBusy){syncSoon();return}syncBusy=true;doPush(false).finally(()=>{syncBusy=false})},2000);
+ clearTimeout(syncTimer);syncPending=true;syncMsg('Se salveaza...');
+ syncTimer=setTimeout(()=>{if(syncBusy){syncSoon();return}syncCheck(true)},2000);
 }
 async function doPush(keep){
  try{
-  const cards=pubCards().map(x=>({v:safeVal(x)}));if(!cards.length)cards.push({v:''});
-  const r=await syncPost({action:'put',ts:localTs()||Date.now(),cards},keep);
-  if(r.ok)syncMsg('Sync OK la '+hhmm()+keyNote());
+  const cards=syncCards(),ts=localTs()||Date.now();
+  syncMark('er_pend',ts,cards);
+  const r=await syncPost({action:'put',ts,cards},keep);
+  if(r.ok){syncMark('er_base',ts,cards);store.set('er_merge','');if(localTs()<=ts)syncPending=false;syncMsg('Sync OK la '+hhmm()+keyNote())}
   else syncMsg(r.err==='key'?'Cheie gresita':'Eroare sync: '+String(r.err).slice(0,60),true);
- }catch(e){syncMsg('Sync: fara conexiune',true)}
+ }catch(e){syncMsg('Sync: fara conexiune, textul e salvat in acest browser',true)}
+}
+// Texte si aici, si in Drive: se pastreaza amandoua; nimic de pe ecran nu se inlocuieste
+function syncMerge(d,base){
+ syncApplying=true;
+ try{
+  const ts=pubCards(),was=new Set(base?base.h:[]),rem=(Array.isArray(d.cards)?d.cards:[]).map(c=>c&&typeof c.v==='string'?c.v:'').filter(v=>v.trim());
+  const have=new Set(ts.flatMap(t=>[t.value,safeVal(t)])),add=[...new Set(rem)].filter(v=>!have.has(v)&&!was.has(vHash(v)));
+  for(const t of ts){
+   if(t.closest('.card').contains(document.activeElement))continue;
+   // gol sau neatins aici, dar schimbat ori sters pe celalalt dispozitiv
+   if(t.value.trim()?was.has(vHash(t.value))&&!rem.includes(t.value):add.length){histNote([t]);t.closest('.card').remove()}
+  }
+  add.forEach(v=>{const t=makeCard().querySelector('textarea');t.value=v;t._card.safe=v;t.dispatchEvent(new Event('input'))});
+  if(!list.children.length)makeCard();
+  drawFilter();cmpSoon();saveNow();
+  store.set('er_ts',String(Math.max(Date.now(),localTs()+1,Number(d.ts)+1)));
+ }finally{syncApplying=false}
 }
 function syncApply(d){
  syncApplying=true;
@@ -690,22 +730,25 @@ function syncApply(d){
   });
   priv.forEach(c=>list.append(c)); // editoarele private raman pe ecran
   saveNow();
-  store.set('er_ts',String(d.ts));
+  store.set('er_ts',String(d.ts));syncMark('er_base',Number(d.ts),cards);
  }finally{syncApplying=false}
 }
-async function syncCheck(){
- if(!syncKey()){syncMsg('Sync: introdu cheia (Mai mult > Cheie)',true);return}
+async function syncCheck(quiet){
+ if(!syncKey()){syncMsg('Salvat in acest browser. Pentru Drive: Meniu > Cheie');return}
  if(syncBusy)return;
  syncBusy=true;
  try{
-  syncMsg('Sync...');
+  if(quiet!==true)syncMsg('Sync...');
   const r=await syncPost({action:'get'});
   if(!r.ok){syncMsg(r.err==='key'?'Cheie gresita':'Eroare sync: '+String(r.err).slice(0,60),true);return}
-  const rt=(r.data&&Number(r.data.ts))||0,lt=localTs();
-  if(rt>lt){syncApply(r.data);syncMsg('Preluat din Drive la '+hhmm()+keyNote())}
+  saveNow(); // ce s-a scris cat a durat raspunsul
+  const rt=(r.data&&Number(r.data.ts))||0,lt=localTs(),first=store.get('er_merge')==='1',base=first?null:syncBase(rt);
+  const held=pubCards().some(t=>t.value!==safeVal(t)); // text cu posibila cheie, inca nesalvat
+  if(rt&&(first||(base&&rt!==base.t&&lt>base.t)||(rt>lt&&held))){syncMerge(r.data,base);await doPush(false)}
+  else if(rt>lt){syncApply(r.data);syncMsg('Preluat din Drive la '+hhmm()+keyNote())}
   else if(lt>rt){await doPush(false)}
-  else syncMsg('Sync OK la '+hhmm()+keyNote());
- }catch(e){syncMsg('Sync: fara conexiune',true)}
+  else{if(rt)syncMark('er_base',rt,syncCards());syncPending=false;store.set('er_merge','');syncMsg('Sync OK la '+hhmm()+keyNote())}
+ }catch(e){syncMsg('Sync: fara conexiune, textul e salvat in acest browser',true)}
  finally{syncBusy=false}
 }
 function keyUI(){
@@ -725,7 +768,7 @@ function keyUI(){
    const r=await syncPost({key:k,action:'get'});
    while(syncBusy)await new Promise(f=>setTimeout(f,100));
    if(!r.ok){syncMsg(r.err==='key'?'Cheie gresita, nu am salvat-o. Apasa Arata si verifica':'Eroare sync: '+String(r.err).slice(0,60),true);return}
-   if(k!==syncKey())store.set('er_keyts',String(Date.now()));
+   if(k!==syncKey()){store.set('er_keyts',String(Date.now()));store.set('er_merge','1')} // prima legare: se pastreaza si textele de aici, si cele din Drive
    store.set('er_key',k);
    if(syncKey()!==k){syncMsg('Browserul nu poate pastra cheia (fereastra privata?)',true);return}
    box.textContent='';syncCheck();
@@ -741,4 +784,5 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(syncPending&&syncKey()){clearTimeout(syncTimer);syncPending=false;doPush(true)}}
  else syncCheck();
 });
-if(syncKey())syncCheck();
+window.addEventListener('online',()=>{if(syncKey())syncCheck()});
+syncCheck();

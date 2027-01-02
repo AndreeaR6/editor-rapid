@@ -125,11 +125,15 @@ button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);c
 .is-code .menu .only-code{display:block}
 .menu button,#tools .menu button{display:block;width:100%;height:30px;padding:0 10px;border:0;border-radius:6px;background:none;font-size:12px;text-align:left}
 .menu button:hover,#tools .menu button:hover{background:var(--bg)}
-.menu button[aria-pressed=true],#tools .menu button[aria-expanded=true]{color:var(--accent);background:#e3efeb;font-weight:600}
+.menu button[aria-pressed=true],#tools .menu button[aria-expanded=true],#tools .menu button[aria-pressed=true]{color:var(--accent);background:#e3efeb;font-weight:600}
 .menu hr{height:1px;margin:5px 4px;border:0;background:var(--line)}
 .menu [data-a=del]{color:#a33}
 .foot .cnt{margin-left:auto}
 @media (pointer:coarse){.head select.lang,.head button{height:36px;font-size:14px}.menu button,#tools .menu button{height:40px;font-size:15px}#tools>input,#morebtn{height:36px;font-size:16px}}
+/* unul langa altul: cate incap pe rand, minim 280px fiecare */
+#list.side{flex-direction:row;flex-wrap:wrap}
+#list.side .card{flex:var(--g,100) 1 0;min-width:min(100%,280px)}
+#list.side textarea,#list.side .code{width:100%!important;min-width:0;max-width:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f1f4f2">
@@ -137,7 +141,7 @@ button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);c
 </head>
 <body>
 <header id="top"><nav id="tabs" role="tablist" aria-label="Sectiuni"><button role="tab" data-t="text" class="on" aria-selected="true">Text</button><button role="tab" data-t="cal" aria-selected="false">Calendar</button><button role="tab" data-t="cly" aria-selected="false">Calendly</button></nav>
-<div id="tools"><input id="q" type="search" placeholder="Cauta in editoare" aria-label="Cauta in toate editoarele"><span class="menuwrap"><button id="morebtn" type="button" aria-expanded="false" title="Compara, Istoric, Descarca, Drive, Sync">Meniu</button><div id="moretools" class="menu" hidden><button id="cmpbtn" type="button" aria-expanded="false" title="Arata diferentele dintre doua editoare">Compara</button><button id="histbtn" type="button" aria-expanded="false" title="Texte din ultimele 24 de ore">Istoric</button><hr><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button><button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button><button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button><button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button></div></span><span id="syncbox"></span><span id="syncst" class="stat"></span><span id="drvst" class="stat"></span></div></header>
+<div id="tools"><input id="q" type="search" placeholder="Cauta in editoare" aria-label="Cauta in toate editoarele"><span class="menuwrap"><button id="morebtn" type="button" aria-expanded="false" title="Compara, Istoric, Descarca, Drive, Sync">Meniu</button><div id="moretools" class="menu" hidden><button id="sidebtn" type="button" aria-pressed="false" title="Pune editoarele unul langa altul sau unul sub altul">Unul langa altul</button><hr><button id="cmpbtn" type="button" aria-expanded="false" title="Arata diferentele dintre doua editoare">Compara</button><button id="histbtn" type="button" aria-expanded="false" title="Texte din ultimele 24 de ore">Istoric</button><hr><button id="dl" type="button" title="Salveaza toate editoarele intr-un fisier .txt">Descarca</button><button id="drv" type="button" title="Alege folderul sincronizat cu Google Drive; textele se scriu singure acolo">Folder Drive</button><button id="sync" type="button" title="Sincronizeaza textele cu Google Drive; merge si pe mobil">Sync Drive</button><button id="synckeybtn" type="button" title="Scrie sau schimba cheia de sincronizare (ramane doar in acest browser)">Cheie</button></div></span><span id="syncbox"></span><span id="syncst" class="stat"></span><span id="drvst" class="stat"></span></div></header>
 <section id="hist" class="review" aria-label="Istoric" hidden></section>
 <section id="cmp" class="review" aria-label="Compara" hidden></section>
 <div id="filter" role="group" aria-label="Filtru dupa etichete" hidden></div>
